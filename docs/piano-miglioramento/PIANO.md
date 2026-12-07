@@ -7,7 +7,7 @@ Stato al 2026-12-07. Fonti: le quattro analisi in `analisi/` (calcio, tennis, ap
 2. **Tennis**: il vincente batte di poco il mercato in prova (log loss 0,5567 contro 0,5591) ma in produzione perde (0,5630) perché 13 dati ATP arrivano a zero; calibrazione non applicata. Primo set e O/U game senza vantaggio (ROI −4/−6%).
 3. **App**: base solida e design system già definito; mancano pagamenti, crash reporting e analytics, "Accedi con Apple".
 4. **Abbonamenti**: mercato freemium a 5–25 €/mese; acquisto in-app obbligatorio su iPhone; **rischio Decreto Dignità** da far valutare a un avvocato prima di vendere o promuovere.
-5. **Sicurezza**: credenziali ancora nella storia git di ia_predict_soccer (P0 dell'audit).
+5. **Sicurezza**: credenziali finite nella storia git di ia_predict_soccer: **ruotate dall'utente il 2026-12-07**.
 
 ## Regola che vale per tutto
 Nessun mercato nuovo e nessuna promozione senza il **banco di prova comune**: walk-forward (allena sul passato, verifica sul futuro), log loss, Brier, calibrazione, e ROI/CLV sulle quote di chiusura. Un modello passa solo se batte il modello in uso e, dove ci sono quote, il mercato.
@@ -16,7 +16,7 @@ Nessun mercato nuovo e nessuna promozione senza il **banco di prova comune**: wa
 ### Fase 1 — Fondamenta (subito)
 | # | Lavoro | Chi | Sforzo |
 |---|---|---|---|
-| 1 | Ruotare le credenziali finite nella storia git | utente (lista preparata dall'agente) | S |
+| 1 | ~~Ruotare le credenziali finite nella storia git~~ fatto (2026-12-07) | utente | S |
 | 2 | Tennis: fine dello scostamento train/serve + calibratore in inferenza | tennis-vincente | S/M |
 | 3 | Calcio: walk-forward come gate di promozione al posto della CV mescolata | valutatore | M |
 | 4 | Calcio e tennis: rapporto per mercato contro il mercato, con ROI/CLV sulle chiusure | valutatore | S/M |
@@ -37,8 +37,8 @@ Ordine per valore atteso:
 3. RevenueCat + acquisti in-app, piano sull'utente, paywall su `mobile/utils/access.ts`, "Accedi con Apple", link a privacy e termini.
 4. Design su Canva: schermata paywall, onboarding, grafiche per gli store e social, con i colori di `analisi/app.md` e testi senza promesse di vincita.
 
-### Fase 4 — Siti dei provider
-Oggi sono pannelli interni (React, tabelle). Da decidere se restano interni (solo pulizia) o se serve un sito pubblico per l'app.
+### Fase 4 — Pannelli dei provider
+I "siti dei provider" sono i pannelli interni di Soccer-Oracle e Tennis-Oracle (React, quasi solo tabelle): grafici, leggibilità e stile coerente con l'app.
 
 ## Agenti
 | Agente | Ambito | Parte quando |
