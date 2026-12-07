@@ -25,3 +25,10 @@ Le 13 colonne non aggiungono nulla: la strada piu' pulita e' toglierle.
 
 ## Prossimo passo
 Eseguire 1-2 sul server e decidere la promozione. Dopo il riaddestramento `serving_unavailable_feature_columns` (lettura data_quality) segnala ancora le 13 colonne come lacuna sistemica: va letto dal pkl attivo (da fare).
+
+## Esito 2026-12-07 (allenato nel cloud, commit su tennis_oracle main)
+- Nuovo v4 senza le 13 colonne ATP, stesse librerie di produzione: holdout log loss **0,54999**; modello precedente come girava in produzione (colonne a zero) 0,55239; mercato 0,55252. Messo in uso (`backend/data/models/v4/voting_ensemble.pkl`).
+- 3,6% dei pronostici cambia vincitore.
+- Calibrazione: Platt e isotonic peggiorano il log loss sulla seconda metà del holdout (0,5515 → 0,5540/0,5558). `match_winner_apply_calibration` resta spento.
+- Qualità dati: segnala colonne mancanti solo se il modello pubblicato le usa.
+- Prossimo passo: dati sul servizio, Elo per superficie, fatica (Fase 2); dataset fermo al 2026-08-29: aggiornarlo prima del prossimo riaddestramento.
