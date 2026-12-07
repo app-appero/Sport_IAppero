@@ -30,3 +30,19 @@ La precisione sui primi N per partita non è una metrica del prodotto (si mostra
 
 ## Prossimo passo
 Allenare v3 con la famiglia completa su una macchina libera, confrontare con la production sugli stessi fold e promuovere solo i marcatori. Poi formazioni SportAPI7 come feature (assenze, titolarità prevista) e, per i cartellini, ritestare avversario/arbitro con più dati.
+
+## Esiti: riaddestramento con la famiglia completa (2026-12-07, agente giocatori-v3)
+Commit `a081574` su `worktree-agent-a4d5af527d65cc85e` (non pushato). Walk-forward v1 contro v3, stessi fold, voting di produzione con foresta (nessun campionamento, 316.072 righe, n_jobs=2). Dettagli in `docs/player_features_v3.md`.
+
+| Mercato | Set | Log loss | Brier | ECE | AUC |
+|---|---|---|---|---|---|
+| Marcatori | v1 | 0,26256 | 0,07300 | 0,00424 | 0,7448 |
+| Marcatori | v3 | 0,26151 | 0,07275 | 0,00367 | 0,7483 |
+| Cartellini (titolari) | v1 | 0,42686 | 0,13008 | 0,00090 | 0,5880 |
+| Cartellini | v3 | 0,42646 | 0,12998 | 0,00298 | 0,5908 |
+
+- **Marcatori: SI all'accensione.** Delta log loss -0,00106 (IC95% [-0,00119; -0,00090]), 4 fold su 4 migliorano, ECE giu' in ogni fold, top5/coppe/altri tutti meglio.
+- **Cartellini: la regola passa (ECE +0,0021, tolleranza 0,01) ma e' marginale** (0,1%, 2 fold su 4 con IC che include 0, ECE su in 3 fold, gruppo "altri" leggermente peggio): consiglio NO. Per accendere solo i marcatori: `PLAYER_FEATURE_SET=v3` e `PLAYER_CARDS_FEATURE_SET=v1` (variabile nuova).
+- Promozione: automatica (`auto_promote`, mai force). Marcatori v3 promosso dal job. Cartellini: bloccata dal controllo "gruppo coppe" (vale anche per v1): di fatto manuale.
+- Training v3 marcatori: job 823 s, picco 1,5 GB (v1 ~2x piu' veloce); cartellini 288 s, 1,2 GB. Rischio Railway: 04:30 e 04:45 possono sovrapporsi; le predizioni ogni 10 min costano ~+28 s/+18 s a giro. Il testo del job dice "2-3 minuti": non vale piu'.
+- Difetto corretto: le formazioni probabili SportAPI7 (`predicted_lineups/predict.py`) non costruivano le colonne extra: con bundle v3 errore silenzioso. Test in `tests/service/player_v3_serving_test.py`.
