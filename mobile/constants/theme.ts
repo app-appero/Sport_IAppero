@@ -120,9 +120,11 @@ export const splashBackground = '#000000';
 /**
  * One knob for the whole app's type size: every fontSize/lineHeight goes through
  * `fs()`. 1 = the original sizes; lower it to shrink all text, raise it to grow it.
+ * `MIN_TEXT` keeps badges and captions readable whatever the scale.
  */
-export const TEXT_SCALE = 0.88;
-export const fs = (size: number) => Math.round(size * TEXT_SCALE);
+export const TEXT_SCALE = 1;
+export const MIN_TEXT = 11;
+export const fs = (size: number) => Math.max(MIN_TEXT, Math.round(size * TEXT_SCALE));
 
 export const spacing = {
   xs: 5,
