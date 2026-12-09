@@ -5,8 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
 import { EventCardSkeleton } from '@/components/EventCardSkeleton';
 import { FilterChips } from '@/components/FilterChips';
+import { FilterSheet } from '@/components/FilterSheet';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { SportRail, SPORTS, type SportId } from '@/components/SportRail';
+import { SPORTS, type SportId } from '@/components/SportRail';
 import { SportThemeProvider, useSportPalette, useThemedStyles } from '@/components/SportTheme';
 import { marketLabel, marketsForSport } from '@/constants/markets';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
@@ -68,6 +69,8 @@ function HistoryBody({
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [period, setPeriod] = useState<PeriodId>('all');
   const [league, setLeague] = useState<string | undefined>(undefined);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const colors = useSportPalette();
   const online = useOnline();
 
   const from = useMemo(() => periodFrom(period, romeToday()), [period]);
@@ -80,28 +83,45 @@ function HistoryBody({
   const offlineText = offlineBannerText(online, Boolean(stats.data), stats.dataUpdatedAt);
   const updating = stats.isPlaceholderData || list.isPlaceholderData;
 
+  const sportLabel = SPORTS.find((x) => x.value === sport)?.label ?? sport;
+  const marketOptions = marketsForSport(sport);
+  const marketName = market ? marketOptions.find((o) => o.value === market)?.label : undefined;
+  const summaryTitle = [sportLabel, periodLabel(period), marketName].filter(Boolean).join(' · ');
+  const summaryLine = stats.data
+    ? `${stats.data.totals.decided} giocate decise${stats.data.totals.pending > 0 ? ` · ${stats.data.totals.pending} in attesa` : ''}`
+    : stats.isLoading
+      ? 'Caricamento…'
+      : 'Storico';
+  const activeCount = [period !== 'all', Boolean(market)].filter(Boolean).length;
+  const changeSport = (next: SportId) => {
+    onSportChange(next);
+    setMarket(undefined);
+    setStatus(undefined);
+  };
+
   const header = (
     <View style={styles.header}>
-      <SportRail
-        value={sport}
-        onChange={(next) => {
-          onSportChange(next);
-          setMarket(undefined);
-          setStatus(undefined);
-        }}
-      />
-      <FilterChips
-        options={marketsForSport(sport)}
-        value={market}
-        onChange={setMarket}
-        accessibilityLabel="Filtro mercato"
-      />
-      <FilterChips
-        options={PERIOD_OPTIONS}
-        value={period}
-        onChange={(next) => setPeriod(next ?? 'all')}
-        accessibilityLabel="Filtro periodo"
-      />
+      <Pressable
+        onPress={() => setSheetOpen(true)}
+        style={styles.summary}
+        accessibilityRole="button"
+        accessibilityLabel={`Filtri storico: ${summaryTitle}. ${summaryLine}. Tocca per cambiare.`}
+      >
+        <View style={[styles.summaryDot, { backgroundColor: colors.accent }]} />
+        <View style={styles.summaryText}>
+          <Text style={styles.summaryTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {summaryTitle}
+          </Text>
+          <Text style={styles.summaryLine} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {summaryLine}
+          </Text>
+        </View>
+        <View style={[styles.summaryBtn, { backgroundColor: colors.accent }]}>
+          <Text style={[styles.summaryBtnText, { color: colors.onAccent }]} maxFontSizeMultiplier={1.2}>
+            {activeCount > 0 ? `Filtra · ${activeCount}` : 'Filtra'}
+          </Text>
+        </View>
+      </Pressable>
       <OfflineBanner text={offlineText} />
       {stats.data ? (
         <>
@@ -262,6 +282,49 @@ function HistoryBody({
           Solo giocate consigliate (PLAY), ufficiali e registrate prima del calcio d&apos;inizio.
         </Text>
       </View>
+      <FilterSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        sections={[
+          {
+            title: 'Sport',
+            options: SPORTS.map((o) => ({
+              key: o.value,
+              label: o.label,
+              selected: sport === o.value,
+              onPress: () => changeSport(o.value),
+            })),
+          },
+          {
+            title: 'Periodo',
+            options: PERIOD_OPTIONS.map((o) => ({
+              key: o.value,
+              label: o.label,
+              selected: period === o.value,
+              onPress: () => setPeriod(o.value),
+            })),
+          },
+          {
+            title: 'Mercato',
+            options: marketOptions.map((o) => ({
+              key: o.value ?? 'all',
+              label: o.label,
+              selected: market === o.value,
+              onPress: () => setMarket(o.value),
+            })),
+          },
+        ]}
+        resultCount={0}
+        applyLabel="Mostra lo storico"
+        onReset={
+          activeCount > 0
+            ? () => {
+                setPeriod('all');
+                setMarket(undefined);
+              }
+            : undefined
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -431,6 +494,24 @@ const makeStyles = (colors: Palette) =>
     content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
     dimmed: { opacity: 0.4 },
     header: { gap: spacing.sm, paddingTop: spacing.sm },
+    summary: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minHeight: 56,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: radii.md,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.sm,
+    },
+    summaryDot: { width: 10, height: 10, borderRadius: 5 },
+    summaryText: { flex: 1, minWidth: 0, gap: 1 },
+    summaryTitle: { fontFamily: fonts.bodyBold, fontSize: fs(15), color: colors.ink },
+    summaryLine: { fontFamily: fonts.body, fontSize: fs(12), color: colors.inkMuted },
+    summaryBtn: { minHeight: 40, paddingHorizontal: 12, borderRadius: radii.sm, justifyContent: 'center' },
+    summaryBtnText: { fontFamily: fonts.bodyBold, fontSize: fs(13) },
     hero: {
       backgroundColor: colors.surfaceElevated,
       borderColor: colors.line,
