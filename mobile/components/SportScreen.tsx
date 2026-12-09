@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -14,19 +14,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandHeader } from '@/components/BrandHeader';
 import { DayScroller } from '@/components/DayScroller';
 import { DayStatsPanel } from '@/components/DayStatsPanel';
-import { DecisionFilterButton } from '@/components/DecisionFilterButton';
 import { EmptyState } from '@/components/EmptyState';
 import { EventCard } from '@/components/EventCard';
 import { EventCardSkeleton } from '@/components/EventCardSkeleton';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { FilterChips } from '@/components/FilterChips';
+import { FilterSheet, type SheetSection } from '@/components/FilterSheet';
+import { MarketGroupBar } from '@/components/MarketGroupBar';
 import { SignInSheet } from '@/components/SignInSheet';
 import { LockIcon } from '@/components/LockIcon';
 import { ProfileButton } from '@/components/ProfileButton';
 import { ProviderWarning } from '@/components/ProviderWarning';
-import { SportRail, type SportId } from '@/components/SportRail';
+import { SPORTS, SportRail, type SportId } from '@/components/SportRail';
 import { SportThemeProvider } from '@/components/SportTheme';
-import { marketsForSport, predictionMatchesMarket } from '@/constants/markets';
 import { fonts, fs, paletteFor, radii, spacing } from '@/constants/theme';
 import { useIsGuest } from '@/hooks/auth';
 import { useProviderHealth, useSportPredictions } from '@/hooks/queries';
@@ -34,8 +33,17 @@ import { useOnline } from '@/hooks/useOnline';
 import { usePersistedBoolean } from '@/hooks/usePersistedBoolean';
 import type { FeedItem } from '@/types/api';
 import { isLockedDay } from '@/utils/access';
-import { predictionMatchesDecision, type DecisionFilter } from '@/utils/decisionFilter';
-import { buildDayRows, eventMatchesPhase, type DayRow, type ListPhase } from '@/utils/dayOrder';
+import {
+  countLine,
+  countWith,
+  dayLabel,
+  filterDayEvents,
+  phaseBreakdown,
+  preferredMarketOf,
+  type DayFilters,
+} from '@/utils/dayFilters';
+import { DECISION_FILTERS, decisionHint, type DecisionFilter } from '@/utils/decisionFilter';
+import { buildDayRows, type DayRow, type ListPhase } from '@/utils/dayOrder';
 import { buildDayStats } from '@/utils/dayStats';
 import { todayKey } from '@/utils/dates';
 import { formatApiError } from '@/utils/formatApiError';
@@ -43,7 +51,7 @@ import { offlineBannerText } from '@/utils/staleness';
 
 const PHASE_OPTIONS: { label: string; value: ListPhase }[] = [
   { label: 'Tutte', value: 'all' },
-  { label: 'Live', value: 'live' },
+  { label: 'In corso', value: 'live' },
   { label: 'Prossime', value: 'upcoming' },
   { label: 'Finite', value: 'done' },
 ];
@@ -74,9 +82,11 @@ export function SportScreen({
   const [competitionId, setCompetitionId] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<ListPhase>('all');
   const [decision, setDecision] = useState<DecisionFilter>('all');
+  const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Statistica giornata: visible by default, the choice is remembered on this device.
-  const [statsVisible, toggleStats] = usePersistedBoolean('ui.dayStats.visible', true);
+  // Statistica giornata: nascosta di partenza, così le card sono in prima vista; si accende dal
+  // pannello dei filtri e la scelta resta su questo dispositivo.
+  const [statsVisible, toggleStats] = usePersistedBoolean('ui.dayStats.visible', false);
 
   // Guests see past days freely; today and the future are limited and invite to sign in.
   const guest = useIsGuest();
@@ -98,8 +108,6 @@ export function SportScreen({
   const providerHealth = health.data?.[sport];
   const copy = SPORT_COPY[sport];
   const colors = paletteFor(sport);
-
-  const marketOptions = useMemo(() => marketsForSport(sport), [sport]);
 
   const dayEvents: FeedItem[] = useMemo(() => {
     const byEvent = new Map<string, FeedItem>();
@@ -147,37 +155,16 @@ export function SportScreen({
     if (!stillThere) setCompetitionId(undefined);
   }, [competitionId, competitionOptions]);
 
-  const events: FeedItem[] = useMemo(() => {
-    const out: FeedItem[] = [];
-    for (const item of dayEvents) {
-      if (
-        competitionId &&
-        !(
-          item.event.competition &&
-          (item.event.competition.id === competitionId ||
-            item.event.competition.name === competitionId)
-        )
-      ) {
-        continue;
-      }
-      if (!eventMatchesPhase(item.event, phase, todayKey())) continue;
-      // Tutti keeps every prediction, including the market chip only as a match gate.
-      if (decision === 'all') {
-        if (market && !item.predictions.some((p) => predictionMatchesMarket(p.prediction.type, market))) {
-          continue;
-        }
-        out.push(item);
-        continue;
-      }
-      const predictions = item.predictions.filter((p) => {
-        if (!predictionMatchesDecision(p, decision)) return false;
-        return !market || predictionMatchesMarket(p.prediction.type, market);
-      });
-      if (predictions.length === 0) continue;
-      out.push({ ...item, predictions });
-    }
-    return out;
-  }, [dayEvents, competitionId, market, phase, decision]);
+  const filters: DayFilters = useMemo(
+    () => ({ competitionId, phase, decision, market }),
+    [competitionId, phase, decision, market],
+  );
+  const today = todayKey();
+  const events: FeedItem[] = useMemo(
+    () => filterDayEvents(sport, dayEvents, filters, today),
+    [sport, dayEvents, filters, today],
+  );
+  const countFor = (change: Partial<DayFilters>) => countWith(sport, dayEvents, filters, change, today);
 
   // Open and live matches by kickoff time, then a "Finite" divider and the finished ones, also by time.
   const rows: DayRow[] = useMemo(() => buildDayRows(events, todayKey()), [events]);
@@ -199,6 +186,69 @@ export function SportScreen({
     // Competition chips are day-scoped; keep a stale league and past days look empty.
     setCompetitionId(undefined);
   };
+
+  const onSportChange = (next: SportId) => {
+    setSport(next);
+    setMarket(undefined);
+    setCompetitionId(undefined);
+    setPhase('all');
+    setDecision('all');
+  };
+
+  // Riepilogo della barra in cima: cosa si sta guardando e quante partite restano.
+  const sportLabel = SPORTS.find((s) => s.value === sport)?.label ?? sport;
+  const competitionLabel = competitionOptions.find((o) => o.value && o.value === competitionId)?.label;
+  const phaseLabel = phase === 'all' ? undefined : PHASE_OPTIONS.find((o) => o.value === phase)?.label;
+  const decisionLabel = decision === 'all' ? undefined : DECISION_FILTERS.find((o) => o.value === decision)?.label;
+  const summaryTitle = [sportLabel, dayLabel(date, today), competitionLabel, phaseLabel, decisionLabel]
+    .filter(Boolean)
+    .join(' · ');
+  const summaryLine = query.isLoading
+    ? 'Caricamento…'
+    : dayEvents.length === 0
+      ? 'Nessuna partita in questa giornata'
+      : countLine(events.length, phaseBreakdown(events, today));
+  const activeCount = [competitionId, phaseLabel, decisionLabel].filter(Boolean).length;
+
+  const liveCount = countFor({ phase: 'live' });
+  const sheetSections: SheetSection[] = [
+    {
+      title: 'Quando',
+      options: PHASE_OPTIONS.map((o) => ({
+        key: o.value,
+        label: o.label,
+        count: countFor({ phase: o.value }),
+        selected: phase === o.value,
+        onPress: () => setPhase(o.value),
+      })),
+      note: liveCount === 0 && phase !== 'live' ? 'In corso: nessuna partita adesso con questi filtri.' : undefined,
+    },
+    ...(competitionOptions.length > 1
+      ? [
+          {
+            title: sport === 'tennis' ? 'Torneo' : 'Campionato',
+            options: competitionOptions.map((o) => ({
+              key: o.value ?? 'all',
+              label: o.value ? o.label : 'Tutti',
+              count: countFor({ competitionId: o.value }),
+              selected: competitionId === o.value,
+              onPress: () => setCompetitionId(o.value),
+            })),
+          },
+        ]
+      : []),
+    {
+      title: 'Scelta del modello',
+      options: DECISION_FILTERS.map((o) => ({
+        key: o.value,
+        label: o.label,
+        count: countFor({ decision: o.value }),
+        selected: decision === o.value,
+        onPress: () => setDecision(o.value),
+      })),
+      note: decisionHint('all'),
+    },
+  ];
 
   const openEvent = (item: FeedItem) => {
     // Do not seed day-shaped predictions: event detail must fetch match
@@ -242,65 +292,28 @@ export function SportScreen({
             <ProfileButton />
           </View>
           </View>
-          {showSportDropdown ? (
-            <SportRail
-              value={sport}
-              onChange={(next) => {
-                setSport(next);
-                setMarket(undefined);
-                setCompetitionId(undefined);
-                setPhase('all');
-                setDecision('all');
-              }}
-            />
-          ) : null}
-          <DayScroller value={date} onChange={onDateChange} />
-          <View style={styles.metaRow}>
-            {!query.isLoading && !query.isError && dayStats.events > 0 ? (
-              <Fragment>
-                <View style={styles.phaseSlot}>
-                  <FilterChips
-                    size="compact"
-                    options={PHASE_OPTIONS}
-                    value={phase}
-                    onChange={setPhase}
-                    accessibilityLabel="Filtro partite live e finite"
-                  />
-                </View>
-                <Pressable
-                  onPress={locked ? invite : toggleStats}
-                  style={styles.statsToggle}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: locked ? false : statsVisible }}
-                  accessibilityLabel={
-                    locked
-                      ? 'Statistica giornata, accedi per vederla'
-                      : statsVisible
-                        ? 'Nascondi statistica giornata'
-                        : 'Mostra statistica giornata'
-                  }
-                >
-                  <Text style={[styles.statsToggleText, { color: colors.inkMuted }]} maxFontSizeMultiplier={1.2}>
-                    Statistica giornata {locked ? '' : statsVisible ? '▴' : '▾'}
-                  </Text>
-                  {locked ? <LockIcon size={11} color={colors.inkMuted} /> : null}
-                </Pressable>
-              </Fragment>
-            ) : null}
-          </View>
-          {!locked && statsVisible && !query.isLoading && !query.isError ? (
-            <DayStatsPanel stats={dayStats} sport={sport} />
-          ) : null}
-          {competitionOptions.length > 1 ? (
-            <FilterChips
-              options={competitionOptions}
-              value={competitionId}
-              onChange={setCompetitionId}
-              accessibilityLabel="Filtro competizione"
-            />
-          ) : null}
-          <DecisionFilterButton key={sport} value={decision} onChange={setDecision} />
+          <Pressable
+            onPress={() => setSheetOpen(true)}
+            style={[styles.summary, { borderColor: colors.line, backgroundColor: colors.surfaceElevated }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Filtri: ${summaryTitle}. ${summaryLine}. Tocca per cambiare.`}
+          >
+            <View style={[styles.summaryDot, { backgroundColor: colors.accent }]} />
+            <View style={styles.summaryText}>
+              <Text style={[styles.summaryTitle, { color: colors.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                {summaryTitle}
+              </Text>
+              <Text style={[styles.summaryLine, { color: colors.inkMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                {summaryLine}
+              </Text>
+            </View>
+            <View style={[styles.summaryBtn, { backgroundColor: colors.accent }]}>
+              <Text style={[styles.summaryBtnText, { color: colors.onAccent }]} maxFontSizeMultiplier={1.2}>
+                {activeCount > 0 ? `Filtra · ${activeCount}` : 'Filtra'}
+              </Text>
+              {locked ? <LockIcon size={11} color={colors.onAccent} /> : null}
+            </View>
+          </Pressable>
           <ProviderWarning status={providerHealth?.status} provider={providerHealth?.provider} />
           <OfflineBanner text={offlineText} />
         </View>
@@ -343,6 +356,9 @@ export function SportScreen({
             data={rows}
             keyExtractor={(row) => (row.kind === 'divider' ? 'divider-finished' : row.item.event.id)}
             contentContainerStyle={[styles.list, showingPrevious && styles.dimmed]}
+            ListHeaderComponent={
+              !locked && statsVisible && dayStats.events > 0 ? <DayStatsPanel stats={dayStats} sport={sport} /> : undefined
+            }
             refreshControl={
               <RefreshControl
                 refreshing={query.isRefetching}
@@ -360,7 +376,7 @@ export function SportScreen({
                 title={filtersActive ? 'Nessun risultato per questi filtri' : 'Nessuna partita'}
                 subtitle={
                   filtersActive
-                    ? 'Prova a cambiare stato, mercato, competizione o giorno.'
+                    ? 'I dati si sono aggiornati e con questi filtri non resta nessuna partita.'
                     : copy.emptyHint
                 }
                 actionLabel={filtersActive ? 'Azzera filtri' : undefined}
@@ -380,7 +396,7 @@ export function SportScreen({
                 <EventCard
                   item={row.item}
                   index={index}
-                  preferredMarket={market}
+                  preferredMarket={preferredMarketOf(market)}
                   selectedDate={date}
                   locked={locked}
                   onPress={locked ? invite : () => openEvent(row.item)}
@@ -405,21 +421,50 @@ export function SportScreen({
           </Pressable>
         ) : null}
 
-        <View
-          style={[
-            styles.bottomFilters,
-            { borderTopColor: colors.line, backgroundColor: colors.surface },
-          ]}
-        >
-          <FilterChips
-            size="large"
-            options={marketOptions}
+        {dayEvents.length > 0 ? (
+          <MarketGroupBar
+            sport={sport}
             value={market}
             onChange={setMarket}
-            accessibilityLabel="Filtro mercato"
+            countFor={(next) => countFor({ market: next })}
           />
-        </View>
+        ) : null}
       </SafeAreaView>
+      <FilterSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        top={
+          <View style={styles.sheetTop}>
+            {showSportDropdown ? <SportRail value={sport} onChange={onSportChange} /> : null}
+            <DayScroller value={date} onChange={onDateChange} />
+          </View>
+        }
+        sections={sheetSections}
+        bottom={
+          dayStats.events > 0 ? (
+            <Pressable
+              onPress={locked ? invite : toggleStats}
+              style={[styles.statsRow, { borderColor: colors.line }]}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: !locked && statsVisible }}
+              accessibilityLabel={locked ? 'Statistica giornata, accedi per vederla' : 'Statistica giornata in cima alla lista'}
+            >
+              <Text style={[styles.statsRowText, { color: colors.ink }]} maxFontSizeMultiplier={1.3}>
+                Statistica giornata in cima alla lista
+              </Text>
+              {locked ? (
+                <LockIcon size={12} color={colors.inkMuted} />
+              ) : (
+                <Text style={[styles.statsRowState, { color: statsVisible ? colors.accentText : colors.inkMuted }]} maxFontSizeMultiplier={1.3}>
+                  {statsVisible ? 'Sì' : 'No'}
+                </Text>
+              )}
+            </Pressable>
+          ) : null
+        }
+        resultCount={events.length}
+        onReset={filtersActive ? clearFilters : undefined}
+      />
       <SignInSheet visible={inviteOpen} onClose={() => setInviteOpen(false)} />
     </View>
     </SportThemeProvider>
@@ -450,18 +495,50 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   historyBtn: {
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
   historyText: { fontFamily: fonts.bodyBold, fontSize: fs(13) },
   dimmed: { opacity: 0.4 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', minHeight: 28, gap: 8 },
-  phaseSlot: { flexShrink: 1, minWidth: 0, overflow: 'hidden' },
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 56,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+    marginTop: 4,
+  },
+  summaryDot: { width: 10, height: 10, borderRadius: 5 },
+  summaryText: { flex: 1, minWidth: 0, gap: 1 },
+  summaryTitle: { fontFamily: fonts.bodyBold, fontSize: fs(15) },
+  summaryLine: { fontFamily: fonts.body, fontSize: fs(12) },
+  summaryBtn: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: radii.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  summaryBtnText: { fontFamily: fonts.bodyBold, fontSize: fs(13) },
+  sheetTop: { gap: spacing.sm },
+  statsRow: {
+    minHeight: 48,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  statsRowText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: fs(14) },
+  statsRowState: { fontFamily: fonts.bodyBold, fontSize: fs(14) },
   guestBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -473,16 +550,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
   },
   guestBarText: { fontFamily: fonts.bodyBold, fontSize: fs(14) },
-  statsToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    minHeight: 28,
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    flexShrink: 0,
-  },
-  statsToggleText: { fontFamily: fonts.bodyBold, fontSize: fs(12) },
   finishedDivider: {
     fontFamily: fonts.bodyBold,
     fontSize: fs(12),
@@ -494,10 +561,4 @@ const styles = StyleSheet.create({
   progress: { height: 3, overflow: 'hidden' },
   progressFill: { height: 3, width: '40%' },
   emptyPad: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  bottomFilters: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
 });
