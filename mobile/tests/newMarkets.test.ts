@@ -61,7 +61,7 @@ test('il risultato esatto mostra i punteggi più probabili e poi Altro', () => {
   );
   assert.deepEqual(
     rows.map((r) => r.key),
-    ['1-1', '1-0', '2-1', '2-0', '0-1', '0-0', 'ALTRO'],
+    ['1-1', '1-0', '2-1', '2-0', '0-1', '0-0', '1-2', 'ALTRO'],
   );
 });
 

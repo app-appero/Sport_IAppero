@@ -22,11 +22,11 @@ export function outcomesFor(
 }
 
 /** Quanti punteggi mostra il risultato esatto prima di "Altro risultato". */
-export const EXACT_SCORES_SHOWN = 6;
+export const EXACT_SCORES_SHOWN = 10;
 
 /**
  * Righe da mostrare nella card del mercato. Risultato esatto: i punteggi più probabili
- * (non tutti e dieci) e in coda "Altro risultato". Gli altri mercati mostrano tutte le uscite.
+ * (fino a dieci) e in coda "Altro risultato". Gli altri mercati mostrano tutte le uscite.
  */
 export function displayOutcomes(
   prediction: Pick<UnifiedPrediction, 'probabilities' | 'prediction'>,
