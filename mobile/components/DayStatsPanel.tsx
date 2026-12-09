@@ -6,6 +6,7 @@ import { marketLabel } from '@/constants/markets';
 import { useThemedStyles } from '@/components/SportTheme';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import type { DayStats, EventDayStat, MarketTypeStat } from '@/utils/dayStats';
+import { hitMarketLabel, hitPickLine } from '@/utils/hitMarkets';
 import { DECISION_SHORT_LABEL, decisionRatio } from '@/utils/decisionTotals';
 import { selectionLabel } from '@/utils/selectionLabel';
 
@@ -83,6 +84,22 @@ export function DayStatsPanel({ stats, sport }: Props) {
           ) : (
             stats.byMarket.map((m) => <MarketTypeRow key={m.marketType} market={m} />)
           )}
+
+          {stats.hitsTaken.length > 0 ? (
+            <>
+              <Text style={[styles.sectionTitle, styles.sectionSpaced]}>Colpi presi</Text>
+              {stats.hitsTaken.map((h, i) => (
+                <View key={`${h.eventId}-${h.marketType}-${i}`} style={styles.marketRow}>
+                  <Text style={styles.marketName} numberOfLines={1}>
+                    {hitMarketLabel(h.marketType)}
+                  </Text>
+                  <Text style={styles.marketPick} numberOfLines={2}>
+                    {`${h.eventName}: ${hitPickLine(h.selection, h.probability)}`}
+                  </Text>
+                </View>
+              ))}
+            </>
+          ) : null}
 
           <Text style={[styles.sectionTitle, styles.sectionSpaced]}>Per evento</Text>
           {stats.byEvent.map((ev) => (

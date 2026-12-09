@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime
 from typing import Any
 
@@ -129,6 +130,8 @@ def _tennis_settlement_from_live(live: dict[str, Any] | None) -> dict[str, Any] 
     sets_won_p1 = 0
     sets_won_p2 = 0
     total_games = 0
+    games_p1 = 0
+    games_p2 = 0
     first_set_winner: str | None = None
 
     for idx, set_row in enumerate(sets_list):
@@ -136,6 +139,8 @@ def _tennis_settlement_from_live(live: dict[str, Any] | None) -> dict[str, Any] 
         if g1 == 0 and g2 == 0:
             continue
         total_games += set_total
+        games_p1 += g1
+        games_p2 += g2
         winner = _set_winner_from_games(g1, g2)
         if winner == "player_1":
             sets_won_p1 += 1
@@ -157,6 +162,8 @@ def _tennis_settlement_from_live(live: dict[str, Any] | None) -> dict[str, Any] 
         "sets_won_player_1": sets_won_p1,
         "sets_won_player_2": sets_won_p2,
         "total_games": total_games if total_games > 0 else None,
+        "games_player_1": games_p1 if total_games > 0 else None,
+        "games_player_2": games_p2 if total_games > 0 else None,
         "first_set_winner": first_set_winner,
     }
 
@@ -176,6 +183,17 @@ def _parse_ou_line(selection_name: str) -> tuple[str | None, float | None]:
         except ValueError:
             return "under", None
     return None, None
+
+
+def _parse_handicap(selection_name: str) -> float | None:
+    """Handicap con segno in coda al nome ("Sinner J. -3.5" -> -3.5)."""
+    tail = (selection_name or "").strip().rsplit(" ", 1)[-1]
+    if not tail or tail[0] not in "+-":
+        return None
+    try:
+        return float(tail)
+    except ValueError:
+        return None
 
 
 def _settle_tennis_market(
@@ -207,6 +225,33 @@ def _settle_tennis_market(
             return actual == "player_1"
         if sel_id in {"player_2", "away", "2"} or sel_name.lower() in {"second player", "player 2"}:
             return actual == "player_2"
+        return None
+
+    if market == "number_of_sets":
+        s1 = settlement.get("sets_won_player_1")
+        s2 = settlement.get("sets_won_player_2")
+        if s1 is None or s2 is None:
+            return None
+        played = int(s1) + int(s2)
+        # Linea 2.5: best-of-3. Senza un vincitore a 2 set (ritiro, match sospeso) non si regola.
+        if max(int(s1), int(s2)) < 2 or played not in {2, 3}:
+            return None
+        if sel_id == "sets_2":
+            return played == 2
+        if sel_id == "sets_3":
+            return played == 3
+        return None
+
+    if market == "handicap_games":
+        g1 = settlement.get("games_player_1")
+        g2 = settlement.get("games_player_2")
+        handicap = _parse_handicap(sel_name)
+        if g1 is None or g2 is None or handicap is None:
+            return None
+        if sel_id == "player_1":
+            return float(g1) + handicap > float(g2)
+        if sel_id == "player_2":
+            return float(g2) + handicap > float(g1)
         return None
 
     if market in {"over_under_games", "total_games"}:
@@ -648,6 +693,75 @@ def map_match_winner(raw: dict[str, Any], event: Event) -> UnifiedPrediction | N
     )
 
 
+def _as_float(value: Any) -> float | None:
+    if isinstance(value, bool) or value in (None, ""):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number == number and abs(number) != float("inf") else None
+
+
+def _signed_line(value: float) -> str:
+    return f"{value:+g}"
+
+
+def _two_sided_market(
+    raw_event: dict[str, Any], market: str, selection_raw: str
+) -> tuple[Selection, Selection] | None:
+    """(lato scelto, lato opposto) per i mercati a due esiti con linea. None = formato sconosciuto."""
+    text = selection_raw.strip()
+    lowered = text.lower()
+
+    if market == "number_of_sets":
+        match = re.match(r"^([23])\s*sets?$", lowered)
+        if not match:
+            return None
+        chosen = match.group(1)
+        other = "3" if chosen == "2" else "2"
+        return (
+            Selection(id=f"sets_{chosen}", name=f"{chosen} set"),
+            Selection(id=f"sets_{other}", name=f"{other} set"),
+        )
+
+    if market == "handicap_games":
+        match = re.match(r"^(first|second) player\s*([+-]\s*\d+(?:\.\d+)?)$", lowered)
+        if not match:
+            return None
+        value = float(match.group(2).replace(" ", ""))
+        participants = _participants(raw_event)
+        names = {
+            "player_1": participants[0].name if participants else "Player 1",
+            "player_2": participants[1].name if len(participants) > 1 else "Player 2",
+        }
+        chosen_id = "player_1" if match.group(1) == "first" else "player_2"
+        other_id = "player_2" if chosen_id == "player_1" else "player_1"
+        return (
+            Selection(id=chosen_id, name=f"{names[chosen_id]} {_signed_line(value)}"),
+            Selection(id=other_id, name=f"{names[other_id]} {_signed_line(-value)}"),
+        )
+
+    if market in {"over_under_games", "total_games"}:
+        direction, value = _parse_ou_line(text)
+        if direction is None or value is None:
+            return None
+        opposite = "under" if direction == "over" else "over"
+        return (
+            Selection(id=direction, name=f"{direction.title()} {value:g}"),
+            Selection(id=opposite, name=f"{opposite.title()} {value:g}"),
+        )
+    return None
+
+
+def _ordered_sides(
+    market: str, *sides: tuple[Selection, float]
+) -> list[tuple[Selection, float]]:
+    """Ordine stabile: 2 set prima di 3, giocatore 1 prima del 2, Over prima di Under."""
+    order = {"sets_2": 0, "sets_3": 1, "player_1": 0, "player_2": 1, "over": 0, "under": 1}
+    return sorted(sides, key=lambda pair: order.get(pair[0].id or "", 9))
+
+
 def map_extra_market(
     raw_event: dict[str, Any],
     market_payload: dict[str, Any],
@@ -655,27 +769,42 @@ def map_extra_market(
 ) -> UnifiedPrediction:
     market = str(market_payload.get("market") or "unknown")
     selection_raw = market_payload.get("selection")
-    if isinstance(selection_raw, str) and selection_raw.lower() in {
-        "first player",
-        "second player",
-    }:
-        selection = _player_selection(raw_event, selection_raw)
-    elif isinstance(selection_raw, str):
-        selection = Selection(name=selection_raw)
-    elif isinstance(selection_raw, dict):
-        selection = Selection(
-            id=str(selection_raw.get("id") or "") or None,
-            name=str(selection_raw.get("name") or selection_raw.get("label") or "Unknown"),
-        )
-    else:
-        selection = Selection(name="Unknown")
-
     confidence = _clamp_confidence(market_payload.get("probability"))
-    probabilities = []
-    if confidence is not None:
-        probabilities = [
-            Probability(key=selection.id or "sel", label=selection.name, value=confidence)
-        ]
+    line = _as_float(market_payload.get("line"))
+    selection: Selection | None = None
+    probabilities: list[Probability] = []
+
+    if isinstance(selection_raw, str):
+        sides = _two_sided_market(raw_event, market, selection_raw)
+        if sides is not None:
+            selection, other = sides
+            if confidence is not None:
+                probabilities = [
+                    Probability(key=sel.id or "sel", label=sel.name, value=value)
+                    for sel, value in _ordered_sides(
+                        market, (selection, confidence), (other, round(1.0 - confidence, 10))
+                    )
+                ]
+
+    if selection is None:
+        if isinstance(selection_raw, str) and selection_raw.lower() in {
+            "first player",
+            "second player",
+        }:
+            selection = _player_selection(raw_event, selection_raw)
+        elif isinstance(selection_raw, str):
+            selection = Selection(name=selection_raw)
+        elif isinstance(selection_raw, dict):
+            selection = Selection(
+                id=str(selection_raw.get("id") or "") or None,
+                name=str(selection_raw.get("name") or selection_raw.get("label") or "Unknown"),
+            )
+        else:
+            selection = Selection(name="Unknown")
+        if confidence is not None:
+            probabilities = [
+                Probability(key=selection.id or "sel", label=selection.name, value=confidence)
+            ]
     live = _dig(raw_event, "live_score", "score")
     settlement = _tennis_settlement_from_live(live) if isinstance(live, dict) else None
     if settlement is None and event.actual_totals:
@@ -704,10 +833,12 @@ def map_extra_market(
     )
 
     return UnifiedPrediction(
-        id=f"tennis_{event.id}_{market}",
+        id=_extra_market_id(event.id, market, market_payload.get("line")),
         sport=SPORT,
         event=event,
-        prediction=PredictionValue(type=market, selection=selection, confidence=confidence),
+        prediction=PredictionValue(
+            type=market, selection=selection, confidence=confidence, line=line
+        ),
         probabilities=probabilities,
         provider=ProviderMetadata(
             name=PROVIDER,
@@ -789,10 +920,22 @@ def map_competitions_from_events(events: list[Event]) -> list[Competition]:
     return out
 
 
+def _extra_market_id(event_id: str, market: str, line: Any) -> str:
+    """Id unico per (partita, mercato, linea): Tennis-Oracle pubblica piu' linee dello stesso mercato
+    (Over/Under 20.5/21.5/22.5, handicap game -4.5..+4.5). Senza linea l'id resta quello di prima."""
+    base = f"tennis_{event_id}_{market}"
+    if line is None or line == "":
+        return base
+    try:
+        return f"{base}@{float(line):g}"
+    except (TypeError, ValueError):
+        return f"{base}@{line}"
+
+
 def parse_prediction_id(prediction_id: str) -> tuple[str, str] | None:
     if not prediction_id.startswith("tennis_"):
         return None
-    rest = prediction_id[len("tennis_") :]
+    rest = prediction_id[len("tennis_") :].split("@", 1)[0]
     parts = rest.split("_")
     if len(parts) < 2:
         return None

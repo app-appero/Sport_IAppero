@@ -6,6 +6,7 @@ import {
   tallyDecision,
   type DecisionTotal,
 } from '@/utils/decisionTotals';
+import { isHitMarket } from '@/utils/hitMarkets';
 import { outcomeTone, type OutcomeTone } from '@/utils/outcome';
 
 export type MarketStat = {
@@ -35,6 +36,15 @@ export type MarketTypeStat = {
   hitRate: number | null;
 };
 
+/** Colpo preso del giorno (risultato esatto, ...): evento, scelta e percentuale del modello. */
+export type DayHit = {
+  eventId: string;
+  eventName: string;
+  marketType: string;
+  selection: string;
+  probability: number | null;
+};
+
 export type DayStats = {
   events: number;
   hits: number;
@@ -47,6 +57,8 @@ export type DayStats = {
   byDecision: DecisionTotal[];
   byMarket: MarketTypeStat[];
   byEvent: EventDayStat[];
+  /** Solo i colpi presi: mai conteggiati nelle percentuali sopra. */
+  hitsTaken: DayHit[];
 };
 
 function marketGroupKey(type: string): string {
@@ -60,6 +72,7 @@ export function buildDayStats(
   opts?: { date?: string | null },
 ): DayStats {
   const byEvent: EventDayStat[] = [];
+  const hitsTaken: DayHit[] = [];
   const marketMap = new Map<string, MarketTypeStat>();
   const decisionTotals = newDecisionTotals();
   let hits = 0;
@@ -68,10 +81,21 @@ export function buildDayStats(
 
   for (const item of dayEvents) {
     const closedNoResult = isClosedWithoutResult(item.event, opts?.date);
-    const markets: MarketStat[] = item.predictions.map((prediction) => ({
-      prediction,
-      tone: outcomeTone(prediction),
-    }));
+    // I mercati colpo non fanno statistica: se presi finiscono in `hitsTaken`, altrimenti non compaiono.
+    for (const prediction of item.predictions) {
+      if (isHitMarket(prediction.prediction.type) && outcomeTone(prediction) === 'hit') {
+        hitsTaken.push({
+          eventId: item.event.id,
+          eventName: item.event.name,
+          marketType: prediction.prediction.type,
+          selection: prediction.prediction.selection.name,
+          probability: prediction.prediction.confidence ?? null,
+        });
+      }
+    }
+    const markets: MarketStat[] = item.predictions
+      .filter((prediction) => !isHitMarket(prediction.prediction.type))
+      .map((prediction) => ({ prediction, tone: outcomeTone(prediction) }));
     let eh = 0;
     let em = 0;
     let ep = 0;
@@ -152,5 +176,6 @@ export function buildDayStats(
     byDecision: decisionTotalsList(decisionTotals),
     byMarket,
     byEvent,
+    hitsTaken,
   };
 }

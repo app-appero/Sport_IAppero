@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Event, PredictionRevision, PredictionSettlement
@@ -20,6 +20,64 @@ DECISIONS = ("PLAY", "BORDERLINE", "NO BET", "all")
 # Markets the engines track but have not promoted yet: never part of the history shown to users
 # (corner: not promoted). The rows stay in the database.
 NOT_PROMOTED_MARKET_PREFIXES = ("corners",)
+# Mercati "colpo": marcatori, cartellini giocatore, risultato esatto. Un colpo non si puo' misurare con una
+# percentuale: restano fuori da OGNI conteggio (totali, tipologie, gruppi, breakdown, elenco) e compaiono solo,
+# se presi, in `compute_hits`.
+HIT_MARKET_PREFIXES = (
+    "risultato_esatto", "correct_score", "exact_score",
+    "scorer", "marcator", "anytime_scorer", "first_scorer",
+    "player_card", "player_yellow", "player_booking",
+    # nomi reali di Soccer-Oracle: player_anytime_goalscorer, player_yellow_card
+    "player_anytime", "player_goal",
+)
+# Mercati nuovi: contati solo nella loro tipologia, mai nel totale generale (che resta quello storico).
+NEW_MARKETS = frozenset({"dnb", "multigol", "handicap_games", "number_of_sets"})
+
+# (sport, id tipologia, etichetta). L'Under/Over del calcio e' una tipologia per linea.
+_FOOTBALL_TYPES = {
+    "h2h": ("esito", "Esito 1X2"), "1x2": ("esito", "Esito 1X2"), "match_winner": ("esito", "Esito 1X2"),
+    "dc": ("doppia_chance", "Doppia chance"), "double_chance": ("doppia_chance", "Doppia chance"),
+    "dnb": ("draw_no_bet", "Draw No Bet"),
+    "goal_no_goal": ("goal_no_goal", "Goal/No Goal"), "btts": ("goal_no_goal", "Goal/No Goal"),
+    "multigol": ("multigol", "Multigol"),
+    "cards": ("cartellini", "Cartellini"),
+}
+_TENNIS_TYPES = {
+    "match_winner": ("vincente", "Vincente"), "h2h": ("vincente", "Vincente"),
+    "first_set_winner": ("primo_set", "1° set"),
+    "over_under_games": ("over_under_game", "Over/Under game"), "total_games": ("over_under_game", "Over/Under game"),
+    "handicap_games": ("handicap_game", "Handicap game"),
+    "number_of_sets": ("numero_set", "Numero di set"),
+}
+_UNDER_OVER = re.compile(r"^under_over_(\d+)_(\d+)$")
+
+
+def is_hit_market(market: str | None) -> bool:
+    m = (market or "").lower()
+    return any(m.startswith(p) for p in HIT_MARKET_PREFIXES)
+
+
+def market_type(sport: str, market: str) -> tuple[str, str]:
+    """Tipologia di un mercato: (id, etichetta). Mercati sconosciuti = "altro" (nel totale, come prima)."""
+    m = (market or "").lower()
+    if sport == "tennis":
+        return _TENNIS_TYPES.get(m, ("altro", "Altro"))
+    if m in _FOOTBALL_TYPES:
+        return _FOOTBALL_TYPES[m]
+    u = _UNDER_OVER.match(m)
+    if u:
+        line = f"{u.group(1)}.{u.group(2)}"
+        return f"under_over_{u.group(1)}_{u.group(2)}", f"Under/Over {line}"
+    if m.startswith("cards_line"):
+        return "cartellini", "Cartellini"
+    return "altro", "Altro"
+
+
+def in_general_total(market: str | None) -> bool:
+    """Il totale generale resta quello di sempre: niente mercati colpo e niente mercati nuovi."""
+    return not is_hit_market(market) and (market or "").lower() not in NEW_MARKETS
+
+
 STATUSES = ("won", "lost", "void", "pending", "not_placed", "unknown")
 
 
@@ -64,6 +122,7 @@ def _base_query(
     date_from: date | None,
     date_to: date | None,
     decision: str | None = DEFAULT_DECISION,
+    only_hit_markets: bool = False,
 ):
     q = (
         select(PredictionRevision, PredictionSettlement, Event)
@@ -73,6 +132,8 @@ def _base_query(
     )
     for prefix in NOT_PROMOTED_MARKET_PREFIXES:
         q = q.where(~PredictionRevision.market.like(f"{prefix}%"))
+    hit_clauses = [PredictionRevision.market.like(f"{p}%") for p in HIT_MARKET_PREFIXES]
+    q = q.where(or_(*hit_clauses) if only_hit_markets else ~or_(*hit_clauses))
     if sport:
         q = q.where(PredictionRevision.sport == sport)
     if decision and decision != "all":
@@ -122,6 +183,7 @@ async def compute_stats(
         )
     ).all()
     groups: dict[tuple, Counts] = {}
+    types: dict[tuple[str, str], tuple[str, Counts]] = {}
     total = Counts()
     excluded_timing = 0
     rows = _latest_versions_only(rows)
@@ -132,7 +194,10 @@ async def compute_stats(
             continue
         key = (rev.sport, rev.market, rev.model_name, rev.model_version)
         groups.setdefault(key, Counts()).add(sett.status)
-        total.add(sett.status)
+        type_id, type_label = market_type(rev.sport, rev.market)
+        types.setdefault((rev.sport, type_id), (type_label, Counts()))[1].add(sett.status)
+        if in_general_total(rev.market):
+            total.add(sett.status)
     return {
         "scope": "official_ledger",
         "filters": {
@@ -155,8 +220,15 @@ async def compute_stats(
             }
             for k, c in sorted(groups.items(), key=lambda kv: tuple(str(x) for x in kv[0]))
         ],
+        "by_type": [
+            {"sport": k[0], "type": k[1], "label": label, **c.as_dict()}
+            for k, (label, c) in sorted(types.items(), key=lambda kv: kv[0])
+        ],
         "excluded_not_pre_match": excluded_timing,
         "notes": [
+            "totals esclude Multigol, Draw No Bet, Handicap game e Numero di set (solo in by_type); "
+            "marcatori, cartellini giocatore e risultato esatto non entrano in nessuna percentuale "
+            "(vedi /history/hits).",
             "win_rate = won / (won + lost); void, pending e not_placed sono riportati ma non contati.",
             "Le conteggi sono aggregati per gruppo; nessuna media dei win rate.",
             "Solo pubblicazioni ufficiali del provider con captured_at precedente al calcio d'inizio.",
@@ -220,6 +292,45 @@ async def list_ledger(
         for rev, sett, ev in rows
     ]
     return {"items": items, "limit": limit, "offset": offset, "count": len(items)}
+
+
+async def compute_hits(
+    session: AsyncSession,
+    *,
+    sport: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    decision: str | None = "all",
+    limit: int = 100,
+) -> dict[str, Any]:
+    """"Colpi presi": solo le previsioni dei mercati colpo andate a segno, con evento, scelta e percentuale
+    del modello. Nessun conteggio di successo e nessuna percentuale aggregata."""
+    q = _base_query(
+        sport=sport, market=None, model_name=None, date_from=date_from, date_to=date_to,
+        decision=decision, only_hit_markets=True,
+    ).where(PredictionSettlement.status == "won")
+    q = q.order_by(PredictionRevision.kickoff_at.desc(), PredictionRevision.id.desc())
+    rows = _latest_versions_only((await session.execute(q)).all())
+    items = [
+        {
+            "revision_id": rev.id,
+            "sport": rev.sport,
+            "event_id": ev.id,
+            "event_name": ev.name,
+            "kickoff_at": rev.kickoff_at,
+            "market": rev.market,
+            "selection": rev.selection,
+            "probability": rev.probability,
+        }
+        for rev, _sett, ev in rows
+        if rev.pre_match is True
+    ][:limit]
+    return {
+        "scope": "official_ledger",
+        "items": items,
+        "count": len(items),
+        "notes": ["Solo colpi presi: nessuna percentuale di successo, le mancate non sono mostrate."],
+    }
 
 
 _VS = re.compile(r"\s+(?:vs\.?|v|-)\s+", re.IGNORECASE)

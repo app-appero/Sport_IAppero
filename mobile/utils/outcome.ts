@@ -76,7 +76,11 @@ export function scoreForMarket(event: Event, marketType: string): string | null 
     if (cards != null) return `${cards} cartellini`;
     return null;
   }
-  if (marketType.startsWith('under_over_') || marketType === 'goal_no_goal') {
+  if (
+    marketType.startsWith('under_over_') ||
+    marketType === 'goal_no_goal' ||
+    marketType === 'multigol'
+  ) {
     if (score?.home != null && score?.away != null) {
       const goals = Number(score.home) + Number(score.away);
       return `${score.home}-${score.away} (${goals} gol)`;

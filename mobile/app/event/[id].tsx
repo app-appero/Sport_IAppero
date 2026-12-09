@@ -15,7 +15,7 @@ import { BOOKINGS_API_READY } from '@/constants/features';
 import { useEventBookings, useEventPredictions, useEventScorers } from '@/hooks/queries';
 import type { EventBookingsResponse, EventScorersResponse, UnifiedPrediction } from '@/types/api';
 import { parseDecisionFilter, predictionMatchesDecision, type DecisionFilter } from '@/utils/decisionFilter';
-import { compareMarketTypes, groupsFromTypes, marketGroup } from '@/utils/marketGroups';
+import { compareMarkets, groupsFromTypes, marketGroup } from '@/utils/marketGroups';
 import { formatEventTime } from '@/utils/dates';
 import { eventStatusLabel } from '@/utils/eventStatus';
 import { formatApiError } from '@/utils/formatApiError';
@@ -26,7 +26,7 @@ const PLAYERS = 'scorers';
 const BOOKINGS = 'bookings';
 
 function sortMarkets(items: UnifiedPrediction[]): UnifiedPrediction[] {
-  return [...items].sort((a, b) => compareMarketTypes(a.prediction.type, b.prediction.type));
+  return [...items].sort((a, b) => compareMarkets(a.prediction, b.prediction));
 }
 
 export default function EventDetailScreen() {

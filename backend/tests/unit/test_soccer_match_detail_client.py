@@ -51,10 +51,13 @@ def _mock_common(live_rows: list[dict] | None = None) -> respx.Route:
 
 
 def _assert_complete(items) -> None:
-    assert len(items) == 10
+    # 10 mercati con decisione del motore + Draw No Bet ricavato dalla board 1x2 (senza decision card).
+    assert len(items) == 11
     assert all(p.event.id == FIXTURE_ID for p in items)
-    assert all(p.decision is not None and p.decision.code for p in items)
-    assert {p.provenance.decision_source for p in items} == {"provider"}
+    engine = [p for p in items if p.prediction.type != "dnb"]
+    assert len(engine) == 10
+    assert all(p.decision is not None and p.decision.code for p in engine)
+    assert {p.provenance.decision_source for p in engine} == {"provider"}
 
 
 @pytest.mark.asyncio

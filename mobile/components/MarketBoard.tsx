@@ -3,12 +3,12 @@ import { useRouter } from 'expo-router';
 
 import { OutcomeDot } from '@/components/OutcomeDot';
 import { useSportPalette, useThemedStyles } from '@/components/SportTheme';
-import { marketLabel } from '@/constants/markets';
+import { predictionTitle } from '@/constants/markets';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import type { UnifiedPrediction } from '@/types/api';
 import { outcomeTone, scoreForMarket } from '@/utils/outcome';
 import { selectionLabel } from '@/utils/selectionLabel';
-import { outcomesFor } from '@/utils/probability';
+import { displayOutcomes } from '@/utils/probability';
 
 type Props = {
   item: UnifiedPrediction;
@@ -24,7 +24,8 @@ export function MarketBoard({ item, date }: Props) {
   const tone = outcomeTone(item);
   const scoreLine = scoreForMarket(item.event, item.prediction.type);
   const recommendedKey = (item.prediction.selection.id || '').toLowerCase();
-  const outcomes = outcomesFor(item);
+  const outcomes = displayOutcomes(item);
+  const overlapping = item.prediction.type === 'multigol';
 
   const openDetail = () => {
     router.push({
@@ -47,10 +48,10 @@ export function MarketBoard({ item, date }: Props) {
         pressed && styles.pressed,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${marketLabel(item.prediction.type)}, apri dettaglio`}
+      accessibilityLabel={`${predictionTitle(item.prediction)}, apri dettaglio`}
     >
       <View style={styles.top}>
-        <Text style={styles.marketName}>{marketLabel(item.prediction.type)}</Text>
+        <Text style={styles.marketName}>{predictionTitle(item.prediction)}</Text>
         <OutcomeDot tone={tone} size={12} />
       </View>
 
@@ -89,6 +90,9 @@ export function MarketBoard({ item, date }: Props) {
         })}
       </View>
 
+      {overlapping ? (
+        <Text style={styles.hint}>Le fasce si sovrappongono: le percentuali non sommano 100%.</Text>
+      ) : null}
       <Text style={styles.hint}>Tocca per quote, EV e dettaglio</Text>
     </Pressable>
   );

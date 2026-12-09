@@ -6,7 +6,7 @@ import { BrandHeader } from '@/components/BrandHeader';
 import { EventCardSkeleton } from '@/components/EventCardSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { SportThemeProvider, useSportPalette, useThemedStyles } from '@/components/SportTheme';
-import { marketLabel } from '@/constants/markets';
+import { predictionTitle } from '@/constants/markets';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import { usePredictionDetail } from '@/hooks/queries';
 import { DECISION_DISCLAIMER } from '@/utils/decisionFilter';
@@ -123,7 +123,7 @@ function PredictionDetail() {
       {header}
       <ScrollView style={styles.list} contentContainerStyle={styles.content}>
         <BrandHeader size="sm" />
-        <Text style={styles.kicker}>{marketLabel(item.prediction.type)}</Text>
+        <Text style={styles.kicker}>{predictionTitle(item.prediction)}</Text>
         <Text style={styles.title}>{item.event.name}</Text>
         <Text style={styles.subtitle}>
           {item.event.competition?.name ?? 'Competizione'}
