@@ -20,6 +20,8 @@ DECISIONS = ("PLAY", "BORDERLINE", "NO BET", "all")
 # Markets the engines track but have not promoted yet: never part of the history shown to users
 # (corner: not promoted). The rows stay in the database.
 NOT_PROMOTED_MARKET_PREFIXES = ("corners",)
+# Mercati salvati una riga per linea (cards_line_4_5, ...): l'app filtra per famiglia ("cards_line").
+LINE_FAMILIES = frozenset({"cards_line"})
 # Mercati "colpo": marcatori, cartellini giocatore, risultato esatto. Un colpo non si puo' misurare con una
 # percentuale: restano fuori da OGNI conteggio (totali, tipologie, gruppi, breakdown, elenco) e compaiono solo,
 # se presi, in `compute_hits`.
@@ -139,7 +141,10 @@ def _base_query(
     if decision and decision != "all":
         q = q.where(PredictionRevision.decision == decision)
     if market:
-        q = q.where(PredictionRevision.market == market)
+        if market in LINE_FAMILIES:
+            q = q.where(PredictionRevision.market.like(f"{market}\\_%", escape="\\"))
+        else:
+            q = q.where(PredictionRevision.market == market)
     if model_name:
         q = q.where(PredictionRevision.model_name == model_name)
     if date_from:

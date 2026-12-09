@@ -89,3 +89,29 @@ async def test_stats_by_type_and_hits_only_list(tmp_path, monkeypatch):
     finally:
         await db_session.close_db()
         get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_market_filter_matches_line_families(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'lines.db'}")
+    get_settings.cache_clear()
+    assert await db_session.init_db()
+    try:
+        base = map_ledger_payload(json.loads(FIXTURE.read_text()))[0]
+        await record_ledger([
+            replace(base, source_ref="c-45", fixture_id="911", market="cards_line_4_5", decision="PLAY"),
+            replace(base, source_ref="c-55", fixture_id="912", market="cards_line_5_5", decision="PLAY"),
+            replace(base, source_ref="h-1", fixture_id="913", market="h2h", decision="PLAY"),
+        ])
+
+        async def markets(market):
+            async with db_session.get_sessionmaker()() as session:
+                listed = await history.list_ledger(session, sport="football", market=market, decision="all")
+            return sorted(i["market"] for i in listed["items"])
+
+        assert await markets("cards_line") == ["cards_line_4_5", "cards_line_5_5"]
+        assert await markets("cards_line_4_5") == ["cards_line_4_5"]
+        assert await markets("h2h") == ["h2h"]
+    finally:
+        await db_session.close_db()
+        get_settings.cache_clear()
