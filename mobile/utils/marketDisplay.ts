@@ -182,3 +182,57 @@ export function blocksFor(items: UnifiedPrediction[]): MarketBlock[] {
   // Una sola linea: resta la card normale.
   return out.map((b) => (b.kind === 'ladder' && b.items.length === 1 ? { kind: 'single', item: b.items[0] } : b));
 }
+
+// ---------- Card della lista: riga «Risultato esatto | Multigol» ----------
+
+/** Mercati che nella card non stanno nella fila degli anelli ma nella riga in fondo. */
+export const CARD_BOARD_MARKETS = new Set(['risultato_esatto', 'multigol']);
+
+export type CardExact = {
+  item: UnifiedPrediction;
+  /** Punteggio scelto dal modello (il più probabile) e la sua probabilità. */
+  pick: string;
+  value: number;
+  /** I due punteggi successivi, per dare contesto prima del calcio d'inizio. */
+  next: string[];
+  /** A partita finita, se il punteggio scelto non è uscito: «uscito 2-1 · era al 9,1%». */
+  actual: { score: string; value: number | null } | null;
+};
+
+export type CardMultigol = {
+  item: UnifiedPrediction;
+  band: MultigolBand;
+  /** Tacche della mini scala (0..max, l'ultima vale "max+"). */
+  max: number;
+};
+
+export function cardExact(item: UnifiedPrediction, finalScore: { home: number; away: number } | null): CardExact | null {
+  const { top, rest } = exactGrid(item);
+  const pickKey = (item.prediction.selection.id || '').trim();
+  const all = top ? [top, ...rest] : [];
+  const chosen = all.find((p) => p.key === pickKey) ?? top;
+  if (!chosen) return null;
+  let actual: CardExact['actual'] = null;
+  if (finalScore) {
+    const score = `${finalScore.home}-${finalScore.away}`;
+    if (score !== chosen.key) {
+      const found = (item.probabilities ?? []).find((p) => p.key === score);
+      actual = { score, value: found ? found.value : null };
+    }
+  }
+  return {
+    item,
+    pick: chosen.key,
+    value: chosen.value,
+    next: all.filter((p) => p.key !== chosen.key).slice(0, 2).map((p) => p.key),
+    actual,
+  };
+}
+
+export function cardMultigol(item: UnifiedPrediction): CardMultigol | null {
+  const bands = multigolBands(item);
+  if (bands.length === 0) return null;
+  const pickKey = (item.prediction.selection.id || '').trim();
+  const band = bands.find((b) => b.key === pickKey) ?? [...bands].sort((a, b) => b.value - a.value)[0];
+  return { item, band, max: goalScaleMax(bands) };
+}
