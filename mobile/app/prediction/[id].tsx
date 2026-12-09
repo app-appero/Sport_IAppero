@@ -13,6 +13,7 @@ import { DECISION_DISCLAIMER } from '@/utils/decisionFilter';
 import { formatApiError } from '@/utils/formatApiError';
 import { outcomeTone, scoreForMarket } from '@/utils/outcome';
 import { selectionLabel } from '@/utils/selectionLabel';
+import { formatDecimal } from '@/utils/numbers';
 import { formatProbability, outcomesFor } from '@/utils/probability';
 
 const fmtPct = formatProbability;
@@ -21,12 +22,12 @@ function fmtEv(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return '—';
   const pct = value * 100;
   const sign = pct > 0 ? '+' : '';
-  return `${sign}${pct.toFixed(1)}%`;
+  return `${sign}${formatDecimal(pct, 1)}%`;
 }
 
 function fmtOdd(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return '—';
-  return value.toFixed(2);
+  return formatDecimal(value, 2);
 }
 
 function decisionLabel(code: string | null | undefined): string {

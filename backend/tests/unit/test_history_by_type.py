@@ -22,7 +22,7 @@ def test_market_types_football_and_tennis():
     assert market_type("football", "dc")[0] == "doppia_chance"
     assert market_type("football", "dnb")[0] == "draw_no_bet"
     assert market_type("football", "goal_no_goal")[0] == "goal_no_goal"
-    assert market_type("football", "under_over_2_5") == ("under_over_2_5", "Under/Over 2.5")
+    assert market_type("football", "under_over_2_5") == ("under_over_2_5", "Under/Over 2,5")
     assert market_type("football", "multigol")[0] == "multigol"
     assert market_type("tennis", "match_winner")[0] == "vincente"
     assert market_type("tennis", "first_set_winner")[0] == "primo_set"

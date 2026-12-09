@@ -36,6 +36,7 @@ import {
 import { PERIOD_OPTIONS, periodFrom, periodLabel, romeToday, type PeriodId } from '@/utils/period';
 import { offlineBannerText } from '@/utils/staleness';
 import { selectionLabel } from '@/utils/selectionLabel';
+import { formatDecimal } from '@/utils/numbers';
 
 const STATUS_FILTERS: { label: string; value: string | undefined }[] = [
   { label: 'Tutte', value: undefined },
@@ -413,7 +414,7 @@ function Row({ item }: { item: HistoryPrediction }) {
       <View style={styles.rowBottom}>
         <Text style={styles.rowPick} numberOfLines={1}>
           {selectionLabel(item.selection)}
-          {item.odds != null ? ` · quota ${item.odds.toFixed(2)}` : ''}
+          {item.odds != null ? ` · quota ${formatDecimal(item.odds, 2)}` : ''}
         </Text>
         <View style={[styles.badge, { backgroundColor: colors[STATUS_COLOR[st]] as string }]}>
           <Text style={styles.badgeText}>{STATUS_LABEL[st]}</Text>

@@ -4,12 +4,12 @@ export type MarketOption = { label: string; value: string | undefined };
 export const FOOTBALL_MARKETS: MarketOption[] = [
   { label: 'Tutti', value: undefined },
   { label: '1X2', value: 'h2h' },
-  { label: 'O/U 2.5', value: 'under_over_2_5' },
+  { label: 'O/U 2,5', value: 'under_over_2_5' },
   { label: 'Gol/No Gol', value: 'goal_no_goal' },
   { label: 'Doppia chance', value: 'dc' },
   { label: 'Cartellini', value: 'cards_line' },
-  { label: 'O/U 1.5', value: 'under_over_1_5' },
-  { label: 'O/U 3.5', value: 'under_over_3_5' },
+  { label: 'O/U 1,5', value: 'under_over_1_5' },
+  { label: 'O/U 3,5', value: 'under_over_3_5' },
 ];
 
 export function predictionMatchesMarket(
@@ -39,9 +39,9 @@ export function marketsForSport(sport: 'football' | 'tennis'): MarketOption[] {
 export function marketLabel(key: string): string {
   const display: Record<string, string> = {
     h2h: '1X2',
-    under_over_2_5: 'Over/Under 2.5',
-    under_over_1_5: 'Over/Under 1.5',
-    under_over_3_5: 'Over/Under 3.5',
+    under_over_2_5: 'Over/Under 2,5',
+    under_over_1_5: 'Over/Under 1,5',
+    under_over_3_5: 'Over/Under 3,5',
     goal_no_goal: 'Gol/No Gol',
     dc: 'Doppia chance',
     cards_line: 'Cartellini',
@@ -58,7 +58,7 @@ export function marketLabel(key: string): string {
   };
   if (display[key]) return display[key];
   if (key.startsWith('cards_line_')) {
-    const line = key.replace('cards_line_', '').replace('_', '.');
+    const line = key.replace('cards_line_', '').replace('_', ',');
     return `Cartellini ${line}`;
   }
   const all = [...FOOTBALL_MARKETS, ...TENNIS_MARKETS];

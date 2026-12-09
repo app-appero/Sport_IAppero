@@ -66,8 +66,8 @@ def market_type(sport: str, market: str) -> tuple[str, str]:
         return _FOOTBALL_TYPES[m]
     u = _UNDER_OVER.match(m)
     if u:
-        line = f"{u.group(1)}.{u.group(2)}"
-        return f"under_over_{u.group(1)}_{u.group(2)}", f"Under/Over {line}"
+        # Etichetta con la virgola italiana, come nell'app ("Under/Over 2,5").
+        return f"under_over_{u.group(1)}_{u.group(2)}", f"Under/Over {u.group(1)},{u.group(2)}"
     if m.startswith("cards_line"):
         return "cartellini", "Cartellini"
     return "altro", "Altro"
