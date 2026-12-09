@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { DayScroller } from '@/components/DayScroller';
+import { FilterHeaderV1 } from '@/components/FilterHeaderV1';
 import { DayStatsPanel } from '@/components/DayStatsPanel';
 import { EmptyState } from '@/components/EmptyState';
 import { EventCard } from '@/components/EventCard';
@@ -24,7 +25,7 @@ import { SignInSheet } from '@/components/SignInSheet';
 import { LockIcon } from '@/components/LockIcon';
 import { ProfileButton } from '@/components/ProfileButton';
 import { ProviderWarning } from '@/components/ProviderWarning';
-import { SPORTS, SportRail, type SportId } from '@/components/SportRail';
+import { type SportId } from '@/components/SportRail';
 import { SportThemeProvider } from '@/components/SportTheme';
 import { fonts, fs, paletteFor, radii, spacing } from '@/constants/theme';
 import { useIsGuest } from '@/hooks/auth';
@@ -34,11 +35,8 @@ import { usePersistedBoolean } from '@/hooks/usePersistedBoolean';
 import type { FeedItem } from '@/types/api';
 import { isLockedDay } from '@/utils/access';
 import {
-  countLine,
   countWith,
-  dayLabel,
   filterDayEvents,
-  phaseBreakdown,
   preferredMarketOf,
   type DayFilters,
 } from '@/utils/dayFilters';
@@ -196,33 +194,9 @@ export function SportScreen({
   };
 
   // Riepilogo della barra in cima: cosa si sta guardando e quante partite restano.
-  const sportLabel = SPORTS.find((s) => s.value === sport)?.label ?? sport;
   const competitionLabel = competitionOptions.find((o) => o.value && o.value === competitionId)?.label;
-  const phaseLabel = phase === 'all' ? undefined : PHASE_OPTIONS.find((o) => o.value === phase)?.label;
   const decisionLabel = decision === 'all' ? undefined : DECISION_FILTERS.find((o) => o.value === decision)?.label;
-  const summaryTitle = [sportLabel, dayLabel(date, today), competitionLabel, phaseLabel, decisionLabel]
-    .filter(Boolean)
-    .join(' · ');
-  const summaryLine = query.isLoading
-    ? 'Caricamento…'
-    : dayEvents.length === 0
-      ? 'Nessuna partita in questa giornata'
-      : countLine(events.length, phaseBreakdown(events, today));
-  const activeCount = [competitionId, phaseLabel, decisionLabel].filter(Boolean).length;
-
-  const liveCount = countFor({ phase: 'live' });
   const sheetSections: SheetSection[] = [
-    {
-      title: 'Quando',
-      options: PHASE_OPTIONS.map((o) => ({
-        key: o.value,
-        label: o.label,
-        count: countFor({ phase: o.value }),
-        selected: phase === o.value,
-        onPress: () => setPhase(o.value),
-      })),
-      note: liveCount === 0 && phase !== 'live' ? 'In corso: nessuna partita adesso con questi filtri.' : undefined,
-    },
     ...(competitionOptions.length > 1
       ? [
           {
@@ -292,28 +266,23 @@ export function SportScreen({
             <ProfileButton />
           </View>
           </View>
-          <Pressable
-            onPress={() => setSheetOpen(true)}
-            style={[styles.summary, { borderColor: colors.line, backgroundColor: colors.surfaceElevated }]}
-            accessibilityRole="button"
-            accessibilityLabel={`Filtri: ${summaryTitle}. ${summaryLine}. Tocca per cambiare.`}
-          >
-            <View style={[styles.summaryDot, { backgroundColor: colors.accent }]} />
-            <View style={styles.summaryText}>
-              <Text style={[styles.summaryTitle, { color: colors.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {summaryTitle}
-              </Text>
-              <Text style={[styles.summaryLine, { color: colors.inkMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {summaryLine}
-              </Text>
-            </View>
-            <View style={[styles.summaryBtn, { backgroundColor: colors.accent }]}>
-              <Text style={[styles.summaryBtnText, { color: colors.onAccent }]} maxFontSizeMultiplier={1.2}>
-                {activeCount > 0 ? `Filtra · ${activeCount}` : 'Filtra'}
-              </Text>
-              {locked ? <LockIcon size={11} color={colors.onAccent} /> : null}
-            </View>
-          </Pressable>
+          <FilterHeaderV1
+            sport={sport}
+            showSport={showSportDropdown}
+            onSportChange={onSportChange}
+            date={date}
+            today={today}
+            onDateChange={onDateChange}
+            onOpenFilters={() => setSheetOpen(true)}
+            activeCount={[competitionId, decisionLabel].filter(Boolean).length}
+            competitionLabel={competitionLabel}
+            onClearCompetition={() => setCompetitionId(undefined)}
+            decisionLabel={decisionLabel}
+            onClearDecision={() => setDecision('all')}
+            phase={phase}
+            phases={PHASE_OPTIONS.map((o) => ({ value: o.value, label: o.label, count: countFor({ phase: o.value }) }))}
+            onPhaseChange={setPhase}
+          />
           <ProviderWarning status={providerHealth?.status} provider={providerHealth?.provider} />
           <OfflineBanner text={offlineText} />
         </View>
@@ -435,7 +404,6 @@ export function SportScreen({
         onClose={() => setSheetOpen(false)}
         top={
           <View style={styles.sheetTop}>
-            {showSportDropdown ? <SportRail value={sport} onChange={onSportChange} /> : null}
             <DayScroller value={date} onChange={onDateChange} />
           </View>
         }
