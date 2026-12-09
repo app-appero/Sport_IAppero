@@ -147,6 +147,7 @@ def test_detail_envelope_maps_predictions_with_provider_decisions(name):
     expected = {m for m in load_fixture("soccer", "match_detail_envelope.json")["predictions"] if m != "1x2"}
     # Il board 1x2 alimenta anche il Draw No Bet (mercato nuovo, senza decision card del motore).
     assert set(by_type) == expected | {"dnb"}
+    assert by_type.pop("dnb").correct is True  # 5-0
     for prediction in by_type.values():
         assert prediction.event.id == "1552176"
         assert prediction.event.name == "Feyenoord vs Utrecht"
