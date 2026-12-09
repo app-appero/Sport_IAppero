@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { CardBoards } from '@/components/CardBoards';
 import { CardPlayers } from '@/components/CardPlayers';
 import { EventRefreshButton } from '@/components/EventRefreshButton';
 import { LiveBoard } from '@/components/LiveBoard';
@@ -18,6 +19,8 @@ import { formatEventTime, todayKey } from '@/utils/dates';
 import { isEventDone } from '@/utils/dayOrder';
 import { decisionCode } from '@/utils/decisionFilter';
 import { eventStatusLabel } from '@/utils/eventStatus';
+import { isHitMarket } from '@/utils/hitMarkets';
+import { CARD_BOARD_MARKETS } from '@/utils/marketDisplay';
 import { formatSets, isLiveEvent, liveBoard, liveMinuteLabel } from '@/utils/liveScore';
 import { outcomeTone, scoreForMarket, type OutcomeTone } from '@/utils/outcome';
 import { selectionLabel } from '@/utils/selectionLabel';
@@ -42,8 +45,9 @@ export function EventCard(props: Props) {
 
 function FootballCard({ item, index = 0, onPress, preferredMarket, selectedDate, locked }: Props) {
   const styles = useThemedStyles(makeStyles);
-  // Every market of the match, strongest first, scrolling on one row.
-  const picks = topMarkets(item.predictions, {
+  // Every market of the match, strongest first, scrolling on one row. Risultato esatto e multigol
+  // hanno la loro riga in fondo (CardBoards), non un anello.
+  const picks = topMarkets(item.predictions.filter((p) => !CARD_BOARD_MARKETS.has(p.prediction.type)), {
     preferredMarket,
     limit: 99,
     byFamily: false,
@@ -77,7 +81,10 @@ function FootballCard({ item, index = 0, onPress, preferredMarket, selectedDate,
       strip={<MarketsStrip picks={picks} cardTone={tone} locked={locked} onLockedPress={onPress} />}
       after={
         /* Without the players block (competition without the market) keep the tap hint. */
-        <CardPlayers eventId={item.event.id} locked={locked} fallback={<MoreLine item={item} onPress={onPress} />} />
+        <>
+          {locked ? null : <CardBoards item={item} />}
+          <CardPlayers eventId={item.event.id} locked={locked} fallback={<MoreLine item={item} onPress={onPress} />} />
+        </>
       }
     />
   );
@@ -244,8 +251,9 @@ function CardTop({ item, tone, live }: { item: FeedItem; tone: OutcomeTone; live
   const minute = live ? liveMinuteLabel(item.event) : null;
   const timeLabel = formatEventTime(item.event.start_time, item.event.local_time);
   // Wins so far (live) or final, over every prediction of the match.
+  // Il risultato esatto (mercato «colpo») non entra nei presi, come nello Storico.
   const tally = cardTally(
-    item.predictions.map((p) => outcomeTone(p)),
+    item.predictions.filter((p) => !isHitMarket(p.prediction.type)).map((p) => outcomeTone(p)),
     { live, done: isEventDone(item.event, todayKey()) },
   );
   return (

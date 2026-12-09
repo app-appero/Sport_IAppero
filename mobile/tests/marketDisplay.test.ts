@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import type { UnifiedPrediction } from '../types/api.ts';
 import {
   blocksFor,
+  cardExact,
+  cardMultigol,
   deriveFromThreeWay,
   exactGrid,
   goalScaleMax,
@@ -91,4 +93,21 @@ test('blocchi: più linee dello stesso mercato in una card, una linea resta norm
     blocksFor(items).map((b) => (b.kind === 'ladder' ? `ladder:${b.items.length}` : b.item.prediction.type)),
     ['match_winner', 'ladder:2', 'over_under_games'],
   );
+});
+
+test('card: risultato esatto con i due successivi e, a fine partita, il punteggio uscito', () => {
+  const item = pred('risultato_esatto', '1-1', [['1-1', '1-1', 0.125], ['1-0', '1-0', 0.119], ['2-1', '2-1', 0.091], ['ALTRO', 'Altro risultato', 0.2]]);
+  const before = cardExact(item, null)!;
+  assert.equal(before.pick, '1-1');
+  assert.deepEqual(before.next, ['1-0', '2-1']);
+  assert.equal(before.actual, null);
+  assert.deepEqual(cardExact(item, { home: 2, away: 1 })!.actual, { score: '2-1', value: 0.091 });
+  assert.deepEqual(cardExact(item, { home: 4, away: 0 })!.actual, { score: '4-0', value: null });
+  assert.equal(cardExact(item, { home: 1, away: 1 })!.actual, null);
+});
+
+test('card: multigol con la fascia scelta dal modello', () => {
+  const m = cardMultigol(pred('multigol', '1-3', [['1-2', 'Multigol 1-2', 0.46], ['1-3', 'Multigol 1-3', 0.68], ['3-5', 'Multigol 3-5', 0.41]]))!;
+  assert.equal(m.band.key, '1-3');
+  assert.equal(m.max, 6);
 });
