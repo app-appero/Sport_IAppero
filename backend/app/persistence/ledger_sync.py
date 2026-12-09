@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from app.core.config import get_settings
 from app.db.models import ProviderFetchRun
 from app.db.session import get_sessionmaker
+from app.persistence.hit_markets_sync import sync_hit_markets
 from app.persistence.recorder import apply_event_names, missing_name_days, record_ledger
 from app.providers.soccer.client import SoccerProvider
 from app.providers.tennis.client import TennisProvider
@@ -103,4 +104,8 @@ async def ledger_sync_loop() -> None:
         except Exception:  # noqa: BLE001
             logger.exception("name enrichment failed")
         await sync_tennis_ledger()
+        try:
+            await sync_hit_markets()
+        except Exception:  # noqa: BLE001
+            logger.exception("hit markets sync failed")
         await asyncio.sleep(max(60, settings.ledger_sync_interval_seconds))

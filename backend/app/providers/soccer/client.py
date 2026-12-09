@@ -203,6 +203,8 @@ class SoccerProvider(SportProvider):
             fixture["rows"] = [r for r in fixture["rows"] if str(r["fixture_id"]) == wanted]
             fixture["supported"] = wanted != "9002"  # 9002 = fixture di una competizione non coperta
             return fixture
+        if path == "/player-cards/day":
+            return load_fixture("soccer", "player_cards_day.json")
         if path.startswith("/player-cards/fixture/"):
             fixture = load_fixture("soccer", "player_cards_day.json")
             wanted = path.rsplit("/", 1)[-1]
@@ -267,13 +269,23 @@ class SoccerProvider(SportProvider):
         return {"state": state, "detail": detail, "progress": _progress(summary.get("progress_pct"), state)}
 
     async def get_scorers(self, day: str) -> list[dict[str, Any]]:
-        """Probabilita' "il giocatore segna" delle partite del giorno (calendario Europe/Rome).
+        """Probabilita' "il giocatore segna" delle partite del giorno (calendario Europe/Rome)."""
+        return await self._player_day_rows("/scorers/day", day)
 
-        L'engine filtra per data UTC del kickoff: si chiedono anche i giorni adiacenti e si tiene
+    async def get_player_cards(self, day: str) -> list[dict[str, Any]]:
+        """Probabilita' "il giocatore prende un giallo" delle partite del giorno (calendario Europe/Rome)."""
+        return await self._player_day_rows("/player-cards/day", day)
+
+    async def get_match_predictions(self, fixture_id: str) -> list[UnifiedPrediction]:
+        """Previsioni del dettaglio partita (tabelloni compresi: risultato esatto, multigol, DNB)."""
+        return await self._predictions_from_match(str(fixture_id))
+
+    async def _player_day_rows(self, path: str, day: str) -> list[dict[str, Any]]:
+        """L'engine filtra per data UTC del kickoff: si chiedono anche i giorni adiacenti e si tiene
         solo cio' che cade nel giorno di Roma richiesto (stesso criterio degli eventi)."""
         rows: list[dict[str, Any]] = []
         for utc_day in self._adjacent_dates(day):
-            payload = await self._get("/scorers/day", params={"date": utc_day})
+            payload = await self._get(path, params={"date": utc_day})
             rows.extend(payload.get("rows") or [] if isinstance(payload, dict) else [])
         out, seen = [], set()
         for row in rows:
