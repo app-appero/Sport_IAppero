@@ -1,20 +1,26 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
-import { BrandHeader } from '@/components/BrandHeader';
-import { DecisionFilterButton } from '@/components/DecisionFilterButton';
 import { EventCardSkeleton } from '@/components/EventCardSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { FilterChips } from '@/components/FilterChips';
+import { FilterSheet } from '@/components/FilterSheet';
 import { MarketBoard } from '@/components/MarketBoard';
 import { ScorersSection } from '@/components/ScorersSection';
 import { SportThemeProvider, useSportPalette, useThemedStyles } from '@/components/SportTheme';
-import { fonts, spacing, type Palette, fs } from '@/constants/theme';
+import { fonts, fs, radii, spacing, type Palette } from '@/constants/theme';
 import { BOOKINGS_API_READY } from '@/constants/features';
 import { useEventBookings, useEventPredictions, useEventScorers } from '@/hooks/queries';
 import type { EventBookingsResponse, EventScorersResponse, UnifiedPrediction } from '@/types/api';
-import { parseDecisionFilter, predictionMatchesDecision, type DecisionFilter } from '@/utils/decisionFilter';
+import {
+  DECISION_FILTERS,
+  decisionHint,
+  parseDecisionFilter,
+  predictionMatchesDecision,
+  type DecisionFilter,
+} from '@/utils/decisionFilter';
 import { compareMarkets, groupsFromTypes, marketGroup } from '@/utils/marketGroups';
 import { formatEventTime } from '@/utils/dates';
 import { eventStatusLabel } from '@/utils/eventStatus';
@@ -47,6 +53,7 @@ function EventDetail() {
   }>();
   const [decision, setDecision] = useState<DecisionFilter>(() => parseDecisionFilter(decisionParam));
   const [section, setSection] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const colors = useSportPalette();
   const styles = useThemedStyles(makeStyles);
   const selectedDate = date ? String(date) : undefined;
@@ -107,9 +114,13 @@ function EventDetail() {
   const statusLabel = event
     ? eventStatusLabel(event, { selectedDate })
     : null;
+  // Sezioni con il numero di mercati: quelle a zero (per la scelta del modello attiva) non compaiono.
   const sections: { label: string; value: string }[] = groupsFromTypes(
     items.map((item) => item.prediction.type),
-  ).map((group) => ({ label: group.label, value: group.id }));
+  ).map((group) => ({
+    label: `${group.label} · ${items.filter((item) => marketGroup(item.prediction.type).id === group.id).length}`,
+    value: group.id,
+  }));
   if (isFootball) {
     sections.push({ label: 'Marcatori', value: PLAYERS });
     if (BOOKINGS_API_READY) sections.push({ label: 'Ammoniti', value: BOOKINGS });
@@ -121,13 +132,14 @@ function EventDetail() {
     active && !showingPlayers
       ? items.filter((item) => marketGroup(item.prediction.type).id === active)
       : [];
-  const activeLabel = sections.find((option) => option.value === active)?.label;
+  const activeLabel = sections.find((option) => option.value === active)?.label?.replace(/ · \d+$/, '');
+  const decisionActive = decision !== 'all';
+  const decisionLabel = DECISION_FILTERS.find((o) => o.value === decision)?.label;
 
   return (
     <View style={styles.screen}>
       {header}
       <View style={styles.header}>
-        <BrandHeader size="sm" />
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>
           {event?.competition?.name ?? 'Competizione'} · {timeLabel}
@@ -143,18 +155,40 @@ function EventDetail() {
           </Text>
         ) : null}
         {active ? (
-          <View style={styles.typeFilters}>
-            <FilterChips
-              options={sections}
-              value={active}
-              onChange={setSection}
-              accessibilityLabel="Filtro tipologia"
-            />
+          <View style={styles.filterRow}>
+            <Pressable
+              onPress={() => setSheetOpen(true)}
+              style={[styles.filterBtn, decisionActive && styles.filterBtnOn]}
+              accessibilityRole="button"
+              accessibilityLabel={
+                decisionActive ? `Filtro scelta del modello: ${decisionLabel}. Tocca per cambiare` : 'Filtra per scelta del modello'
+              }
+            >
+              <Svg width={18} height={18} viewBox="0 0 18 18">
+                <Path
+                  d="M2.5 3.5h13l-5 6.2V14l-3 1.5V9.7l-5-6.2z"
+                  fill="none"
+                  stroke={decisionActive ? colors.onAccent : colors.ink}
+                  strokeWidth={1.6}
+                  strokeLinejoin="round"
+                />
+              </Svg>
+              {decisionActive ? (
+                <Text style={styles.filterBtnText} maxFontSizeMultiplier={1.2}>
+                  {decisionLabel}
+                </Text>
+              ) : null}
+            </Pressable>
+            <View style={styles.chips}>
+              <FilterChips
+                options={sections}
+                value={active}
+                onChange={setSection}
+                accessibilityLabel="Sezioni della partita"
+              />
+            </View>
           </View>
         ) : null}
-      </View>
-      <View style={styles.stateSlot}>
-        <DecisionFilterButton value={decision} onChange={setDecision} />
       </View>
       <View style={styles.body}>
         {showingPlayers ? (
@@ -196,6 +230,26 @@ function EventDetail() {
           />
         )}
       </View>
+      <FilterSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        sections={[
+          {
+            title: 'Scelta del modello',
+            options: DECISION_FILTERS.map((o) => ({
+              key: o.value,
+              label: o.label,
+              count: allItems.filter((item) => predictionMatchesDecision(item, o.value)).length,
+              selected: decision === o.value,
+              onPress: () => setDecision(o.value),
+            })),
+            note: decisionHint('all'),
+          },
+        ]}
+        resultCount={items.length}
+        unit={{ one: 'mercato', many: 'mercati' }}
+        onReset={decisionActive ? () => setDecision('all') : undefined}
+      />
     </View>
   );
 }
@@ -253,12 +307,23 @@ const makeStyles = (colors: Palette) =>
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.lg,
     },
-    typeFilters: { marginTop: spacing.sm },
-    stateSlot: {
-      marginTop: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingBottom: spacing.sm,
+    filterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm, marginBottom: spacing.sm },
+    filterBtn: {
+      minHeight: 44,
+      minWidth: 44,
+      paddingHorizontal: 12,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.surfaceElevated,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
     },
+    filterBtnOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    filterBtnText: { fontFamily: fonts.bodyBold, fontSize: fs(13), color: colors.onAccent },
+    chips: { flex: 1, minWidth: 0 },
     title: { fontFamily: fonts.bodyBold, fontSize: fs(22), color: colors.ink },
     subtitle: { fontFamily: fonts.body, fontSize: fs(14), color: colors.inkMuted },
     score: { fontFamily: fonts.bodyBold, fontSize: fs(16), color: colors.ink, marginTop: 4 },

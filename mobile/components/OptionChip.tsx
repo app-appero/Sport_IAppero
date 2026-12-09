@@ -7,6 +7,8 @@ type Props = {
   label: string;
   /** Partite che restano scegliendo questa opzione; omesso = nessun numero. */
   count?: number;
+  /** Parola per lo screen reader accanto al numero (default partite). */
+  unit?: { one: string; many: string };
   selected: boolean;
   onPress: () => void;
 };
@@ -15,10 +17,11 @@ type Props = {
  * Opzione dei filtri con il numero di partite che lascia. A zero è spenta (non porta mai a una
  * lista vuota) e lo dice allo screen reader. Alta 44 px: area di tocco piena.
  */
-export function OptionChip({ label, count, selected, onPress }: Props) {
+export function OptionChip({ label, count, unit, selected, onPress }: Props) {
   const styles = useThemedStyles(makeStyles);
   const disabled = count === 0 && !selected;
-  const a11yCount = count === undefined ? '' : `, ${count === 1 ? '1 partita' : `${count} partite`}`;
+  const u = unit ?? { one: 'partita', many: 'partite' };
+  const a11yCount = count === undefined ? '' : `, ${count === 1 ? `1 ${u.one}` : `${count} ${u.many}`}`;
   return (
     <Pressable
       onPress={onPress}
@@ -26,7 +29,7 @@ export function OptionChip({ label, count, selected, onPress }: Props) {
       style={[styles.chip, selected && styles.chipOn, disabled && styles.chipOff]}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
-      accessibilityLabel={`${label}${a11yCount}${disabled ? ', nessuna partita' : ''}`}
+      accessibilityLabel={`${label}${a11yCount}${disabled ? ', nessun risultato' : ''}`}
     >
       <Text style={[styles.label, selected && styles.labelOn, disabled && styles.labelOff]} maxFontSizeMultiplier={1.3}>
         {label}

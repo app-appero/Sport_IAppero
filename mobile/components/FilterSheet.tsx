@@ -30,6 +30,10 @@ type Props = {
   /** In fondo alle sezioni (es. statistica giornata). */
   bottom?: ReactNode;
   resultCount: number;
+  /** Cosa si conta: partite (default) o mercati. */
+  unit?: { one: string; many: string };
+  /** Testo del pulsante finale al posto del conteggio (es. storico senza numeri). */
+  applyLabel?: string;
   onReset?: () => void;
 };
 
@@ -37,11 +41,13 @@ type Props = {
  * Pannello dal basso con tutti i filtri della giornata. Ogni opzione mostra quante partite lascia;
  * il pulsante finale dice quante se ne vedranno.
  */
-export function FilterSheet({ visible, onClose, top, sections, bottom, resultCount, onReset }: Props) {
+export function FilterSheet({ visible, onClose, top, sections, bottom, resultCount, unit, applyLabel, onReset }: Props) {
   const colors = useSportPalette();
   const styles = useThemedStyles(makeStyles);
+  const u = unit ?? { one: 'partita', many: 'partite' };
   const showLabel =
-    resultCount === 0 ? 'Nessuna partita' : resultCount === 1 ? 'Mostra 1 partita' : `Mostra ${resultCount} partite`;
+    applyLabel ??
+    (resultCount === 0 ? `Nessun risultato` : resultCount === 1 ? `Mostra 1 ${u.one}` : `Mostra ${resultCount} ${u.many}`);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.root}>
@@ -69,7 +75,7 @@ export function FilterSheet({ visible, onClose, top, sections, bottom, resultCou
                 </Text>
                 <View style={styles.options}>
                   {section.options.map((o) => (
-                    <OptionChip key={o.key} label={o.label} count={o.count} selected={o.selected} onPress={o.onPress} />
+                    <OptionChip key={o.key} label={o.label} count={o.count} unit={unit} selected={o.selected} onPress={o.onPress} />
                   ))}
                 </View>
                 {section.note ? (
