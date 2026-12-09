@@ -10,11 +10,19 @@ const GROUPS: { id: string; label: string; order: number; match: (type: string) 
   { id: 'dc', label: 'Doppia chance', order: 20, match: (type) => type === 'dc' },
   { id: 'dnb', label: 'Draw No Bet', order: 25, match: (type) => type === 'dnb' },
   { id: 'under_over', label: 'Under/Over gol', order: 30, match: (type) => type.startsWith('under_over_') },
+  { id: 'team_goals', label: 'Gol squadra', order: 35, match: (type) => type.startsWith('team_goals_') },
   { id: 'goal_no_goal', label: 'Gol/No Gol', order: 40, match: (type) => type === 'goal_no_goal' },
   { id: 'cards', label: 'Cartellini', order: 50, match: (type) => type.startsWith('cards_line') },
   { id: 'corners', label: 'Calci d’angolo', order: 60, match: (type) => type.startsWith('corners_line') },
   { id: 'risultato_esatto', label: 'Risultato esatto', order: 70, match: (type) => type === 'risultato_esatto' },
   { id: 'multigol', label: 'Multigol', order: 75, match: (type) => type === 'multigol' },
+  {
+    id: 'handicap',
+    label: 'Handicap',
+    order: 65,
+    match: (type) => type === 'handicap_home_1' || type === 'handicap_away_1',
+  },
+  { id: 'combo', label: 'Combo', order: 78, match: (type) => type.startsWith('combo_') },
   { id: 'match_winner', label: 'Match winner', order: 10, match: (type) => type === 'match_winner' },
   { id: 'first_set', label: 'Primo set', order: 20, match: (type) => type === 'first_set_winner' },
   {
@@ -44,6 +52,10 @@ export function compareMarketTypes(a: string, b: string): number {
   const ga = marketGroup(a);
   const gb = marketGroup(b);
   if (ga.order !== gb.order) return ga.order - gb.order;
+  // Gol squadra: prima tutte le linee della casa, poi quelle della trasferta.
+  const sa = a.startsWith('team_goals_away_') ? 1 : 0;
+  const sb = b.startsWith('team_goals_away_') ? 1 : 0;
+  if (sa !== sb) return sa - sb;
   const la = lineSortKey(a);
   const lb = lineSortKey(b);
   if (la !== lb) return la - lb;

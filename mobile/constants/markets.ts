@@ -55,8 +55,14 @@ export function marketLabel(key: string): string {
     dnb: 'Draw No Bet',
     risultato_esatto: 'Risultato esatto',
     multigol: 'Multigol',
+    handicap_home_1: 'Handicap casa -1',
+    handicap_away_1: 'Handicap trasferta -1',
+    combo_1x2_ou_2_5: '1X2 + Under/Over 2,5',
+    combo_gg_ou_2_5: 'Gol/No Gol + Under/Over 2,5',
   };
   if (display[key]) return display[key];
+  const team = key.match(/^team_goals_(home|away)_(\d)_5$/);
+  if (team) return `Gol ${team[1] === 'home' ? 'casa' : 'trasferta'} ${team[2]},5`;
   if (key.startsWith('cards_line_')) {
     const line = key.replace('cards_line_', '').replace('_', ',');
     return `Cartellini ${line}`;

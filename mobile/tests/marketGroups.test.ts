@@ -38,3 +38,17 @@ test('inside a group the lower line comes first', () => {
     'cards_line_6_5',
   ]);
 });
+
+test('mercati dalla matrice dei gol: gruppi e ordine', () => {
+  assert.equal(marketGroup('team_goals_home_1_5').label, 'Gol squadra');
+  assert.equal(marketGroup('handicap_away_1').id, 'handicap');
+  assert.equal(marketGroup('handicap_games').id, 'handicap_games');
+  assert.equal(marketGroup('combo_gg_ou_2_5').label, 'Combo');
+  const types = ['team_goals_away_0_5', 'team_goals_home_2_5', 'team_goals_home_0_5', 'team_goals_away_1_5'];
+  assert.deepEqual([...types].sort(compareMarketTypes), [
+    'team_goals_home_0_5', 'team_goals_home_2_5', 'team_goals_away_0_5', 'team_goals_away_1_5',
+  ]);
+  assert.deepEqual(groupsFromTypes(['combo_1x2_ou_2_5', 'h2h', 'team_goals_home_0_5']).map((g) => g.id), [
+    'h2h', 'team_goals', 'combo',
+  ]);
+});

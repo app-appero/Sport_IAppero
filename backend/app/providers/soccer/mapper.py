@@ -1159,6 +1159,76 @@ def normalize_match_detail(payload: Any) -> Any:
 # lavagna di probabilita' e viene mappato da `map_new_markets`.
 BOARD_MARKETS = frozenset({"risultato_esatto", "multigol"})
 
+# Dalla stessa matrice dei gol del motore (`goal_matrix_markets`): ogni chiave del motore -> etichetta.
+# `{home}` / `{away}` diventano i nomi delle squadre.
+GOAL_MATRIX_BOARDS: dict[str, tuple[tuple[str, str], ...]] = {
+    "handicap_home_1": (
+        ("HOME_2PLUS", "{home} vince con 2+ gol di scarto"),
+        ("HOME_1", "{home} vince con 1 gol di scarto"),
+        ("NOT_HOME", "Pareggio o vince {away}"),
+    ),
+    "handicap_away_1": (
+        ("AWAY_2PLUS", "{away} vince con 2+ gol di scarto"),
+        ("AWAY_1", "{away} vince con 1 gol di scarto"),
+        ("NOT_AWAY", "Pareggio o vince {home}"),
+    ),
+    "combo_1x2_ou_2_5": tuple(
+        (f"{res}_{side}", f"{res} + {side.title()} 2,5") for res in ("1", "X", "2") for side in ("OVER", "UNDER")
+    ),
+    "combo_gg_ou_2_5": tuple(
+        (f"{gg}_{side}", f"{label} + {side.title()} 2,5")
+        for gg, label in (("GOAL", "Goal"), ("NOGOAL", "No Goal"))
+        for side in ("OVER", "UNDER")
+    ),
+}
+_TEAM_GOALS_MARKET = re.compile(r"^team_goals_(home|away)_(\d)_5$")
+
+
+def is_board_market(market: str) -> bool:
+    """Mercati del dettaglio con una lavagna propria, mappati da `map_new_markets` (non dal modello binario)."""
+    return market in BOARD_MARKETS or market in GOAL_MATRIX_BOARDS or bool(_TEAM_GOALS_MARKET.match(market))
+
+
+def _goal_matrix_rows(market: str, payload: dict[str, Any], home: str, away: str) -> list[tuple[str, str, float]]:
+    """(chiave, etichetta, probabilita') di un mercato della matrice dei gol; vuoto se manca un'uscita."""
+    raw = payload.get("probabilities")
+    if not isinstance(raw, dict):
+        return []
+    team = _TEAM_GOALS_MARKET.match(market)
+    if team:
+        line = f"{team.group(2)},5"
+        spec: tuple[tuple[str, str], ...] = (("OVER", f"Over {line}"), ("UNDER", f"Under {line}"))
+    else:
+        spec = GOAL_MATRIX_BOARDS.get(market, ())
+    rows = []
+    for key, label in spec:
+        p = _clamp_confidence(raw.get(key))
+        if p is None:
+            return []
+        rows.append((key.lower(), label.format(home=home, away=away), p))
+    return rows
+
+
+def _settle_goal_matrix(market: str, key: str, home: int, away: int) -> bool | None:
+    team = _TEAM_GOALS_MARKET.match(market)
+    if team:
+        goals = home if team.group(1) == "home" else away
+        over = goals > int(team.group(2))
+        return over if key == "over" else not over if key == "under" else None
+    diff, over = home - away, home + away >= 3
+    if market in ("handicap_home_1", "handicap_away_1"):
+        margin = diff if market == "handicap_home_1" else -diff
+        return {"home_2plus": margin >= 2, "away_2plus": margin >= 2, "home_1": margin == 1,
+                "away_1": margin == 1, "not_home": margin <= 0, "not_away": margin <= 0}.get(key)
+    if market in ("combo_1x2_ou_2_5", "combo_gg_ou_2_5"):
+        first, _, side = key.rpartition("_")
+        if side not in ("over", "under"):
+            return None
+        part = {"1": diff > 0, "x": diff == 0, "2": diff < 0,
+                "goal": home >= 1 and away >= 1, "nogoal": home == 0 or away == 0}.get(first)
+        return None if part is None else part and (over if side == "over" else not over)
+    return None
+
 _EXACT_SCORE_KEY = re.compile(r"^(\d{1,2})-(\d{1,2})$")
 _OTHER_SCORE_KEY = "ALTRO"
 _DNB_LABELS = {"dnb_home": "DNB casa", "dnb_away": "DNB trasferta"}
@@ -1261,7 +1331,7 @@ def _settle_board_market(
     if market == "multigol":
         bounds = _multigol_range(key)
         return None if bounds is None else bounds[0] <= home + away <= bounds[1]
-    return None
+    return _settle_goal_matrix(market, key, home, away)
 
 
 def _board_prediction(
@@ -1308,7 +1378,8 @@ def map_new_markets(
     event: Event,
     live_updated_at: datetime | None = None,
 ) -> list[UnifiedPrediction]:
-    """Draw No Bet (da 1x2), risultato esatto e multigol. Una chiave mancante o malformata = niente mercato."""
+    """Draw No Bet (da 1x2), risultato esatto, multigol e i mercati della matrice dei gol (gol per squadra,
+    handicap -1, combo). Una chiave mancante o malformata = niente mercato."""
     out: list[UnifiedPrediction] = []
     home = next((p.name for p in event.participants if p.role == "home"), "Home")
     away = next((p.name for p in event.participants if p.role == "away"), "Away")
@@ -1355,6 +1426,26 @@ def map_new_markets(
                 live_updated_at,
             )
         )
+
+    for market, payload in nested.items():
+        mkey = str(market)
+        if mkey in BOARD_MARKETS or not is_board_market(mkey) or not isinstance(payload, dict):
+            continue
+        rows = _goal_matrix_rows(mkey, payload, home, away)
+        if not rows:
+            continue
+        key, label, _ = max(rows, key=lambda r: r[2])
+        out.append(
+            _board_prediction(
+                mkey,
+                event,
+                Selection(id=key, name=label),
+                [Probability(key=k, label=lbl, value=v) for k, lbl, v in rows],
+                payload,
+                _settle_board_market(mkey, key, event, set()),
+                live_updated_at,
+            )
+        )
     return out
 
 
@@ -1386,7 +1477,7 @@ def map_row_predictions(raw: dict[str, Any]) -> list[UnifiedPrediction]:
         for market, market_payload in nested.items():
             mkey = str(market)
             # Fold 1x2 board into h2h/dc — do not emit a separate market row.
-            if mkey in {"1x2", "match_result"} or mkey in BOARD_MARKETS:
+            if mkey in {"1x2", "match_result"} or is_board_market(mkey):
                 continue
             if not isinstance(market_payload, dict):
                 continue

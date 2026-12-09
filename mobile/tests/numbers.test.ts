@@ -11,3 +11,10 @@ test('decimali con la virgola italiana', () => {
   assert.equal(marketLabel('under_over_2_5'), 'Over/Under 2,5');
   assert.equal(marketLabel('cards_line_4_5'), 'Cartellini 4,5');
 });
+
+test('nomi dei mercati dalla matrice dei gol', () => {
+  assert.equal(marketLabel('team_goals_home_1_5'), 'Gol casa 1,5');
+  assert.equal(marketLabel('team_goals_away_0_5'), 'Gol trasferta 0,5');
+  assert.equal(marketLabel('handicap_home_1'), 'Handicap casa -1');
+  assert.equal(marketLabel('combo_1x2_ou_2_5'), '1X2 + Under/Over 2,5');
+});
