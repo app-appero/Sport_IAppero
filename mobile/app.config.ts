@@ -13,7 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: APP_NAME,
     slug: 'sport-iappero',
-    version: '1.2.1',
+    version: '1.3.0',
     orientation: 'portrait' as const,
     icon: './assets/images/icon.png',
     scheme: 'sportiappero',
@@ -29,7 +29,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: 'com.appero.sportiappero',
-      versionCode: 8,
+      versionCode: 9,
       // Launcher label (prebuild reads this even if typings omit it).
       label: APP_NAME,
       adaptiveIcon: {
