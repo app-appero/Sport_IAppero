@@ -67,6 +67,11 @@ export function marketLabel(key: string): string {
     const line = key.replace('cards_line_', '').replace('_', ',');
     return `Cartellini ${line}`;
   }
+  if (key.startsWith('corners_line_')) return `Corner ${key.replace('corners_line_', '').replace('_', ',')}`;
+  const teamCorners = key.match(/^corners_team_(home|away)_(\d{1,2})_5$/);
+  if (teamCorners) return `Corner ${teamCorners[1] === 'home' ? 'casa' : 'trasferta'} ${teamCorners[2]},5`;
+  const cornerHandicap = key.match(/^corners_handicap_home_([mp])(\d{1,2})_5$/);
+  if (cornerHandicap) return `Handicap corner casa ${cornerHandicap[1] === 'm' ? '-' : '+'}${cornerHandicap[2]},5`;
   const all = [...FOOTBALL_MARKETS, ...TENNIS_MARKETS];
   return all.find((m) => m.value === key)?.label ?? key.replace(/_/g, ' ');
 }

@@ -14,6 +14,8 @@ const GROUPS: { id: string; label: string; order: number; match: (type: string) 
   { id: 'goal_no_goal', label: 'Gol/No Gol', order: 40, match: (type) => type === 'goal_no_goal' },
   { id: 'cards', label: 'Cartellini', order: 50, match: (type) => type.startsWith('cards_line') },
   { id: 'corners', label: 'Calci d’angolo', order: 60, match: (type) => type.startsWith('corners_line') },
+  { id: 'corners_team', label: 'Corner squadra', order: 62, match: (type) => type.startsWith('corners_team_') },
+  { id: 'corners_handicap', label: 'Handicap corner', order: 63, match: (type) => type.startsWith('corners_handicap_') },
   { id: 'risultato_esatto', label: 'Risultato esatto', order: 70, match: (type) => type === 'risultato_esatto' },
   { id: 'multigol', label: 'Multigol', order: 75, match: (type) => type === 'multigol' },
   {
@@ -43,6 +45,9 @@ export function marketGroup(type: string): MarketGroup {
 
 /** 1.5 before 2.5 before 3.5, for line markets that share a group. */
 export function lineSortKey(type: string): number {
+  // Handicap corner: m2_5 -> -2,5 ... p2_5 -> +2,5.
+  const signed = type.match(/_([mp])(\d+)_(\d+)$/);
+  if (signed) return (signed[1] === 'm' ? -1 : 1) * (Number(signed[2]) + Number(signed[3]) / 10);
   const match = type.match(/(\d+)_(\d+)$/);
   if (!match) return 0;
   return Number(match[1]) + Number(match[2]) / 10;
@@ -52,9 +57,10 @@ export function compareMarketTypes(a: string, b: string): number {
   const ga = marketGroup(a);
   const gb = marketGroup(b);
   if (ga.order !== gb.order) return ga.order - gb.order;
-  // Gol squadra: prima tutte le linee della casa, poi quelle della trasferta.
-  const sa = a.startsWith('team_goals_away_') ? 1 : 0;
-  const sb = b.startsWith('team_goals_away_') ? 1 : 0;
+  // Gol e corner squadra: prima tutte le linee della casa, poi quelle della trasferta.
+  const away = (type: string) => (type.startsWith('team_goals_away_') || type.startsWith('corners_team_away_') ? 1 : 0);
+  const sa = away(a);
+  const sb = away(b);
   if (sa !== sb) return sa - sb;
   const la = lineSortKey(a);
   const lb = lineSortKey(b);

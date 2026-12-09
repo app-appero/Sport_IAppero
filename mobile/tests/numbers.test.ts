@@ -18,3 +18,10 @@ test('nomi dei mercati dalla matrice dei gol', () => {
   assert.equal(marketLabel('handicap_home_1'), 'Handicap casa -1');
   assert.equal(marketLabel('combo_1x2_ou_2_5'), '1X2 + Under/Over 2,5');
 });
+
+test('etichette dei mercati corner', () => {
+  assert.equal(marketLabel('corners_line_9_5'), 'Corner 9,5');
+  assert.equal(marketLabel('corners_team_away_3_5'), 'Corner trasferta 3,5');
+  assert.equal(marketLabel('corners_handicap_home_m2_5'), 'Handicap corner casa -2,5');
+  assert.equal(marketLabel('corners_handicap_home_p0_5'), 'Handicap corner casa +0,5');
+});

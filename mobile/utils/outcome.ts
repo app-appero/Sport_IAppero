@@ -72,6 +72,17 @@ export function scoreForMarket(event: Event, marketType: string): string | null 
   const score = event.score;
   const totals = event.actual_totals;
 
+  if (marketType.startsWith('corners_team_') || marketType.startsWith('corners_handicap_')) {
+    const home = totals?.corners_home;
+    const away = totals?.corners_away;
+    if (home != null && away != null) return `${home}-${away} corner`;
+    return null;
+  }
+  if (marketType.startsWith('corners_line_')) {
+    const corners = totals?.corners;
+    if (corners != null) return `${corners} corner`;
+    return null;
+  }
   if (marketType.startsWith('cards_line_')) {
     const cards = totals?.cards ?? totals?.yellow_cards;
     if (cards != null) return `${cards} cartellini`;

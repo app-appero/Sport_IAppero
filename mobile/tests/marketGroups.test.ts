@@ -52,3 +52,19 @@ test('mercati dalla matrice dei gol: gruppi e ordine', () => {
     'h2h', 'team_goals', 'combo',
   ]);
 });
+
+test('corner squadra e handicap corner: gruppi propri, casa prima della trasferta, handicap in ordine', () => {
+  assert.equal(marketGroup('corners_team_home_4_5').label, 'Corner squadra');
+  assert.equal(marketGroup('corners_handicap_home_m2_5').label, 'Handicap corner');
+  const team = ['corners_team_away_2_5', 'corners_team_home_5_5', 'corners_team_home_3_5'];
+  assert.deepEqual([...team].sort(compareMarketTypes), [
+    'corners_team_home_3_5', 'corners_team_home_5_5', 'corners_team_away_2_5',
+  ]);
+  const hc = ['corners_handicap_home_p2_5', 'corners_handicap_home_m0_5', 'corners_handicap_home_m2_5', 'corners_handicap_home_p0_5'];
+  assert.deepEqual([...hc].sort(compareMarketTypes), [
+    'corners_handicap_home_m2_5', 'corners_handicap_home_m0_5', 'corners_handicap_home_p0_5', 'corners_handicap_home_p2_5',
+  ]);
+  assert.deepEqual(groupsFromTypes(['corners_handicap_home_p0_5', 'corners_line_9_5', 'corners_team_home_4_5']).map((g) => g.id), [
+    'corners', 'corners_team', 'corners_handicap',
+  ]);
+});

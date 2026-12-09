@@ -460,6 +460,13 @@ def _selection_for_market(
             return Selection(id="over", name="Over")
         return Selection(id="under", name="Under")
 
+    if market.startswith("corners_line_"):
+        # Corner (modello corners_dist_v1): nessun segnale di scommessa, si evidenzia il lato piu' probabile.
+        line = market.replace("corners_line_", "").replace("_", ".")
+        p_over = _clamp_confidence(market_payload.get("probability"))
+        over = p_over >= 0.5 if p_over is not None else prediction_code in (1, "1", True, "over")
+        return Selection(id="over", name=f"Over {line}") if over else Selection(id="under", name=f"Under {line}")
+
     if market == "dc":
         if prediction_code in _BINARY_CLASS_ZERO:
             # Class 0 of the binary 1X model: the away win.
@@ -538,6 +545,21 @@ def _settle_soccer_market(market: str, selection: Selection, event: Event) -> bo
             return not both
         return None
 
+    if market.startswith("corners_line_"):
+        corners = totals.get("corners")
+        line = _line_from_market(market, "corners_line_")
+        if corners is None or line is None:
+            return None
+        try:
+            corners_n = float(corners)
+        except (TypeError, ValueError):
+            return None
+        if sel == "over" or name.startswith("OVER"):
+            return corners_n > line
+        if sel == "under" or name.startswith("UNDER"):
+            return corners_n < line
+        return None
+
     if market.startswith("cards_line_"):
         cards = totals.get("cards")
         if cards is None:
@@ -614,6 +636,7 @@ def _is_binary_soccer_market(market: str) -> bool:
     return (
         market.startswith("under_over_")
         or market.startswith("cards_line_")
+        or market.startswith("corners_line_")
         or market == "goal_no_goal"
     )
 
@@ -635,6 +658,8 @@ def _confidence_for_selection(market: str, market_payload: dict[str, Any]) -> fl
         return p
     if not _is_binary_soccer_market(market):
         return p
+    if market.startswith("corners_line_"):
+        return max(p, 1.0 - p)  # la scelta e' sempre il lato piu' probabile (`_selection_for_market`)
 
     code = market_payload.get("prediction")
     # Class 1 → show p; class 0 → show 1-p (docs: predicted_probability).
@@ -698,8 +723,8 @@ def _binary_side_probabilities(
         return [Probability(key=selection.id or "sel", label=selection.name, value=conf)]
 
     p0 = max(0.0, min(1.0, 1.0 - p1))
-    if market.startswith("under_over_") or market.startswith("cards_line_"):
-        prefix = "under_over_" if market.startswith("under_over_") else "cards_line_"
+    if market.startswith(("under_over_", "cards_line_", "corners_line_")):
+        prefix = next(p for p in ("under_over_", "cards_line_", "corners_line_") if market.startswith(p))
         line = market.removeprefix(prefix).replace("_", ".")
         over_label = f"Over {line}"
         under_label = f"Under {line}"
@@ -1182,11 +1207,33 @@ GOAL_MATRIX_BOARDS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
 }
 _TEAM_GOALS_MARKET = re.compile(r"^team_goals_(home|away)_(\d)_5$")
+# Dalla matrice dei corner del motore (`corners_dist_v1`): corner per squadra e handicap corner (casa - trasf.).
+_TEAM_CORNERS_MARKET = re.compile(r"^corners_team_(home|away)_(\d{1,2})_5$")
+_CORNER_HANDICAP_MARKET = re.compile(r"^corners_handicap_home_([mp])(\d{1,2})_5$")
 
 
 def is_board_market(market: str) -> bool:
     """Mercati del dettaglio con una lavagna propria, mappati da `map_new_markets` (non dal modello binario)."""
-    return market in BOARD_MARKETS or market in GOAL_MATRIX_BOARDS or bool(_TEAM_GOALS_MARKET.match(market))
+    return (
+        market in BOARD_MARKETS
+        or market in GOAL_MATRIX_BOARDS
+        or bool(_TEAM_GOALS_MARKET.match(market))
+        or bool(_TEAM_CORNERS_MARKET.match(market))
+        or bool(_CORNER_HANDICAP_MARKET.match(market))
+    )
+
+
+def _corner_handicap(market: str) -> float | None:
+    """Handicap della casa: `m2_5` -> -2,5, `p0_5` -> +0,5."""
+    m = _CORNER_HANDICAP_MARKET.match(market)
+    if not m:
+        return None
+    value = int(m.group(2)) + 0.5
+    return -value if m.group(1) == "m" else value
+
+
+def _signed_line(value: float) -> str:
+    return f"{'+' if value > 0 else '-'}{abs(value):.1f}".replace(".", ",")
 
 
 def _goal_matrix_rows(market: str, payload: dict[str, Any], home: str, away: str) -> list[tuple[str, str, float]]:
@@ -1194,10 +1241,13 @@ def _goal_matrix_rows(market: str, payload: dict[str, Any], home: str, away: str
     raw = payload.get("probabilities")
     if not isinstance(raw, dict):
         return []
-    team = _TEAM_GOALS_MARKET.match(market)
+    team = _TEAM_GOALS_MARKET.match(market) or _TEAM_CORNERS_MARKET.match(market)
+    handicap = _corner_handicap(market)
     if team:
         line = f"{team.group(2)},5"
         spec: tuple[tuple[str, str], ...] = (("OVER", f"Over {line}"), ("UNDER", f"Under {line}"))
+    elif handicap is not None:
+        spec = (("HOME", f"{{home}} {_signed_line(handicap)}"), ("AWAY", f"{{away}} {_signed_line(-handicap)}"))
     else:
         spec = GOAL_MATRIX_BOARDS.get(market, ())
     rows = []
@@ -1331,7 +1381,27 @@ def _settle_board_market(
     if market == "multigol":
         bounds = _multigol_range(key)
         return None if bounds is None else bounds[0] <= home + away <= bounds[1]
+    if _TEAM_CORNERS_MARKET.match(market) or _CORNER_HANDICAP_MARKET.match(market):
+        return _settle_corner_matrix(market, key, event)
     return _settle_goal_matrix(market, key, home, away)
+
+
+def _settle_corner_matrix(market: str, key: str, event: Event) -> bool | None:
+    """Corner finali per squadra (`actual_totals.corners_home/away`); None se il dato manca."""
+    totals = event.actual_totals or {}
+    home, away = _as_int(totals.get("corners_home")), _as_int(totals.get("corners_away"))
+    if home is None or away is None:
+        return None
+    team = _TEAM_CORNERS_MARKET.match(market)
+    if team:
+        corners = home if team.group(1) == "home" else away
+        over = corners > int(team.group(2))
+        return over if key == "over" else not over if key == "under" else None
+    handicap = _corner_handicap(market)
+    if handicap is None:
+        return None
+    home_wins = home + handicap > away
+    return home_wins if key == "home" else not home_wins if key == "away" else None
 
 
 def _board_prediction(
