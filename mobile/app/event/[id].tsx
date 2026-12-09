@@ -7,6 +7,7 @@ import { EventCardSkeleton } from '@/components/EventCardSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { FilterChips } from '@/components/FilterChips';
 import { FilterSheet } from '@/components/FilterSheet';
+import { LadderBoard } from '@/components/LadderBoard';
 import { MarketBoard } from '@/components/MarketBoard';
 import { ScorersSection } from '@/components/ScorersSection';
 import { SportThemeProvider, useSportPalette, useThemedStyles } from '@/components/SportTheme';
@@ -23,6 +24,7 @@ import {
 } from '@/utils/decisionFilter';
 import { compareMarkets, groupsFromTypes, marketGroup } from '@/utils/marketGroups';
 import { formatEventTime } from '@/utils/dates';
+import { blocksFor } from '@/utils/marketDisplay';
 import { eventStatusLabel } from '@/utils/eventStatus';
 import { formatApiError } from '@/utils/formatApiError';
 import { scoreForMarket } from '@/utils/outcome';
@@ -208,8 +210,8 @@ function EventDetail() {
           <FlatList
             style={styles.list}
             contentContainerStyle={styles.content}
-            data={visibleMarkets}
-            keyExtractor={(item) => item.id}
+            data={blocksFor(visibleMarkets)}
+            keyExtractor={(block) => (block.kind === 'ladder' ? `ladder-${block.type}` : block.item.id)}
             ListEmptyComponent={
               <EmptyState
                 title={
@@ -226,7 +228,13 @@ function EventDetail() {
                 onAction={decision === 'all' ? () => query.refetch() : undefined}
               />
             }
-            renderItem={({ item }) => <MarketBoard item={item} date={selectedDate} />}
+            renderItem={({ item: block }) =>
+              block.kind === 'ladder' ? (
+                <LadderBoard type={block.type} items={block.items} date={selectedDate} />
+              ) : (
+                <MarketBoard item={block.item} date={selectedDate} />
+              )
+            }
           />
         )}
       </View>
