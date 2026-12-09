@@ -75,7 +75,8 @@ async def test_stats_by_type_and_hits_only_list(tmp_path, monkeypatch):
         )
         # Mercati colpo: in nessuna percentuale o elenco.
         for blob in (stats["by_type"], stats["groups"], listed["items"]):
-            assert not any("esatto" in json.dumps(x, default=str) or "scorer" in json.dumps(x, default=str) for x in blob)
+            dumped = [json.dumps(x, default=str) for x in blob]
+            assert not any("esatto" in d or "scorer" in d for d in dumped)
         assert not any(
             m["market"] in {"risultato_esatto", "scorer_anytime"}
             for c in breakdown["competitions"] for e in c["entities"] for m in e["markets"]

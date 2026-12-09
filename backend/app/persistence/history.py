@@ -227,7 +227,8 @@ async def compute_stats(
         "excluded_not_pre_match": excluded_timing,
         "notes": [
             "totals esclude Multigol, Draw No Bet, Handicap game e Numero di set (solo in by_type); "
-            "marcatori, cartellini giocatore e risultato esatto non entrano in nessuna percentuale (vedi /history/hits).",
+            "marcatori, cartellini giocatore e risultato esatto non entrano in nessuna percentuale "
+            "(vedi /history/hits).",
             "win_rate = won / (won + lost); void, pending e not_placed sono riportati ma non contati.",
             "Le conteggi sono aggregati per gruppo; nessuna media dei win rate.",
             "Solo pubblicazioni ufficiali del provider con captured_at precedente al calcio d'inizio.",
