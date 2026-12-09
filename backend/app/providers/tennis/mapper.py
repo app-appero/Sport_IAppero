@@ -704,7 +704,7 @@ def map_extra_market(
     )
 
     return UnifiedPrediction(
-        id=f"tennis_{event.id}_{market}",
+        id=_extra_market_id(event.id, market, market_payload.get("line")),
         sport=SPORT,
         event=event,
         prediction=PredictionValue(type=market, selection=selection, confidence=confidence),
@@ -789,10 +789,22 @@ def map_competitions_from_events(events: list[Event]) -> list[Competition]:
     return out
 
 
+def _extra_market_id(event_id: str, market: str, line: Any) -> str:
+    """Id unico per (partita, mercato, linea): Tennis-Oracle pubblica piu' linee dello stesso mercato
+    (Over/Under 20.5/21.5/22.5, handicap game -4.5..+4.5). Senza linea l'id resta quello di prima."""
+    base = f"tennis_{event_id}_{market}"
+    if line is None or line == "":
+        return base
+    try:
+        return f"{base}@{float(line):g}"
+    except (TypeError, ValueError):
+        return f"{base}@{line}"
+
+
 def parse_prediction_id(prediction_id: str) -> tuple[str, str] | None:
     if not prediction_id.startswith("tennis_"):
         return None
-    rest = prediction_id[len("tennis_") :]
+    rest = prediction_id[len("tennis_") :].split("@", 1)[0]
     parts = rest.split("_")
     if len(parts) < 2:
         return None

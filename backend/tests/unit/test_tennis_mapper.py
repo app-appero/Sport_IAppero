@@ -255,3 +255,25 @@ def test_tennis_local_time_is_kept_for_ordering_without_inventing_a_timezone():
     assert event.local_time == "04:00"
     assert event.start_time is None  # still no confirmed timezone upstream
     assert mapper.map_event(_live_raw(event_live="0")).local_time is None
+
+
+def test_extra_market_lines_have_unique_ids():
+    raw = {
+        "event_key": 777,
+        "first_player": "A",
+        "second_player": "B",
+        "extra_markets": [
+            {"market": "over_under_games", "line": 20.5, "selection": "Over 20.5", "probability": 0.6},
+            {"market": "over_under_games", "line": 21.5, "selection": "Under 21.5", "probability": 0.55},
+            {"market": "handicap_games", "line": -3.5, "selection": "First Player -3.5", "probability": 0.58},
+            {"market": "handicap_games", "line": 3.5, "selection": "First Player +3.5", "probability": 0.8},
+            {"market": "first_set_winner", "selection": "First Player", "probability": 0.62},
+        ],
+    }
+    ids = [p.id for p in mapper.map_predictions_payload([raw]) if p.prediction.type != "match_winner"]
+    assert len(ids) == len(set(ids)) == 5
+    assert any(i.endswith("_over_under_games@20.5") for i in ids)
+    assert any(i.endswith("_handicap_games@-3.5") for i in ids)
+    assert any(i.endswith("_first_set_winner") for i in ids)  # senza linea: id di prima
+    assert mapper.parse_prediction_id("tennis_777_over_under_games@21.5") == ("777", "over_under_games")
+    assert mapper.parse_prediction_id("tennis_777_handicap_games@-3.5") == ("777", "handicap_games")
