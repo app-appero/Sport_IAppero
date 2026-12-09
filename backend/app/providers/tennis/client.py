@@ -449,10 +449,12 @@ class TennisProvider(SportProvider):
         if filters.get("date"):
             lookup["date"] = filters["date"]
         predictions = await self.get_predictions(**lookup)
+        # Prima l'id esatto: lo stesso mercato puo' avere piu' linee (id con "@<linea>").
         for pred in predictions:
-            if pred.id == prediction_id or (
-                pred.event.id == event_id and pred.prediction.type == market
-            ):
+            if pred.id == prediction_id:
+                return pred
+        for pred in predictions:
+            if pred.event.id == event_id and pred.prediction.type == market:
                 return pred
         if lookup.get("date"):
             # Already scoped; avoid scanning an unbounded live feed.
