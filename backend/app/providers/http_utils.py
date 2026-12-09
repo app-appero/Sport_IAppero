@@ -71,11 +71,17 @@ async def request_json(
     params: dict[str, Any] | None = None,
     json: Any = None,
     timeout: float | None = None,
+    attempts: int | None = None,
+    trip_circuit: bool = True,
 ) -> Any:
+    """`attempts`: tentativi massimi (default: quelli delle GET). `trip_circuit=False`: chiamata facoltativa
+    (es. il live) i cui errori non aprono il circuito, cosi' non bloccano il resto del feed."""
     settings = get_settings()
     is_read = method.upper() == "GET"
     # Mutations stay single-shot: a refresh must not be retried blindly.
     max_attempts = max(1, settings.provider_get_max_attempts) if is_read else 1
+    if attempts is not None:
+        max_attempts = max(1, min(max_attempts, attempts))
     extra = {"timeout": timeout} if timeout is not None else {}
     last_error: Exception | None = None
 
@@ -84,7 +90,7 @@ async def request_json(
     # counted by it, so a refresh still reaches the engine and its own failure (e.g. a
     # long refresh timing out) does not cut the feed off for the open window.
     async def record_failure() -> None:
-        if is_read:
+        if is_read and trip_circuit:
             await _record_failure(provider)
 
     for attempt in range(1, max_attempts + 1):

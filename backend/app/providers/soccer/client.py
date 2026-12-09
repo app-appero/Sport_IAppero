@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -41,6 +42,9 @@ class SoccerProvider(SportProvider):
         self._settings = settings
         self._owns_client = client is None
         self._token: str | None = None
+        # Live condiviso tra le richieste: (istante monotono, indice). Un solo aggiornamento alla volta.
+        self._live_cache: tuple[float, dict[str, dict[str, Any]]] | None = None
+        self._live_lock = asyncio.Lock()
         timeout = httpx.Timeout(
             connect=settings.provider_connect_timeout,
             read=settings.provider_read_timeout,
@@ -136,6 +140,8 @@ class SoccerProvider(SportProvider):
         method: str = "GET",
         json: Any = None,
         timeout: float | None = None,
+        attempts: int | None = None,
+        trip_circuit: bool = True,
     ) -> Any:
         if self._settings.use_provider_fixtures:
             return self._fixture_for(path, params)
@@ -150,6 +156,8 @@ class SoccerProvider(SportProvider):
                 params=params,
                 json=json,
                 timeout=timeout,
+                attempts=attempts,
+                trip_circuit=trip_circuit,
             )
         except ProviderResponseError as exc:
             # refresh token once on 401 for protected routes
@@ -169,6 +177,8 @@ class SoccerProvider(SportProvider):
                     params=params,
                     json=json,
                     timeout=timeout,
+                    attempts=attempts,
+                    trip_circuit=trip_circuit,
                 )
             raise
 
@@ -470,8 +480,28 @@ class SoccerProvider(SportProvider):
         """Current in-play fixtures. Past days have no live score to merge."""
         if day and self._is_past_rome_day(day):
             return {}
+        ttl = self._settings.provider_live_cache_seconds
+        cached = self._live_cache
+        if cached is not None and time.monotonic() - cached[0] < ttl:
+            return cached[1]
+        async with self._live_lock:
+            cached = self._live_cache
+            if cached is not None and time.monotonic() - cached[0] < ttl:
+                return cached[1]
+            index = await self._live_index_uncached()
+            # Anche un live vuoto o fallito resta in cache: il motore non viene ripollato a ogni richiesta.
+            self._live_cache = (time.monotonic(), index)
+            return index
+
+    async def _live_get(self, path: str) -> Any:
+        """Chiamata live facoltativa: attesa breve, un tentativo, non apre il circuito del feed."""
+        return await self._get(
+            path, timeout=self._settings.provider_live_timeout, attempts=1, trip_circuit=False
+        )
+
+    async def _live_index_uncached(self) -> dict[str, dict[str, Any]]:
         try:
-            payload = await self._get("/live/fixtures")
+            payload = await self._live_get("/live/fixtures")
         except Exception as exc:  # noqa: BLE001 — the day feed still works without the live poll
             logger.info("Soccer live fixtures unavailable: %s", exc)
             return {}
@@ -487,7 +517,7 @@ class SoccerProvider(SportProvider):
 
         async def one(fixture_id: str) -> tuple[str, Any]:
             try:
-                payload = await self._get(f"/live/fixtures/{fixture_id}/statistics")
+                payload = await self._live_get(f"/live/fixtures/{fixture_id}/statistics")
             except Exception as exc:  # noqa: BLE001 — goals still color without the card count
                 logger.info("Soccer live statistics %s unavailable: %s", fixture_id, exc)
                 return fixture_id, None
@@ -659,11 +689,22 @@ class SoccerProvider(SportProvider):
         self, fixture_id: str, live: dict[str, dict[str, Any]] | None = None
     ) -> list[UnifiedPrediction]:
         detail: Any = None
+        budget: dict[str, Any] = {"timeout": self._settings.provider_detail_timeout, "attempts": 1}
         try:
-            detail = await self._get(f"/dashboard/match/{fixture_id}/oracle-detail")
+            detail = await self._get(f"/dashboard/match/{fixture_id}/oracle-detail", **budget)
+        except ProviderUnavailable as exc:
+            if exc.status_code is None:
+                # Timeout, rete o circuito aperto: il dettaglio classico costerebbe uguale.
+                # Si ripiega subito sul feed del giorno.
+                logger.info("Soccer match detail %s unavailable: %s", fixture_id, exc)
+                return []
+            try:
+                detail = await self._get(f"/dashboard/match/{fixture_id}", **budget)
+            except Exception:
+                return []
         except Exception:
             try:
-                detail = await self._get(f"/dashboard/match/{fixture_id}")
+                detail = await self._get(f"/dashboard/match/{fixture_id}", **budget)
             except Exception:
                 return []
         if not isinstance(detail, dict):

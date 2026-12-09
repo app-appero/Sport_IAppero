@@ -11,6 +11,11 @@ class Settings(BaseSettings):
 
     provider_connect_timeout: float = 3.0
     provider_read_timeout: float = 15.0
+    # Live (partite in corso): facoltativo, in cache e con attesa breve; il feed del giorno funziona senza.
+    provider_live_timeout: float = 4.0
+    provider_live_cache_seconds: float = 30.0
+    # Dettaglio partita del motore: un solo tentativo, poi si ripiega sul feed del giorno.
+    provider_detail_timeout: float = 12.0
     # Aggiornamento puntuale di una partita: sincrono sul motore (import + ricalcolo di tutti i mercati).
     provider_single_refresh_timeout: float = 120.0
     # GET-only retry/backoff towards the engines (POST refresh paths stay single-shot).
