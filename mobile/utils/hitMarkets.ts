@@ -34,8 +34,9 @@ const HIT_LABEL: Record<string, string> = {
 export function hitMarketLabel(type: string): string {
   const t = type.toLowerCase();
   if (HIT_LABEL[t]) return HIT_LABEL[t];
+  // Prima i marcatori: anche player_anytime_goalscorer inizia con "player_".
+  if (t.includes('scorer') || t.startsWith('marcator') || t.startsWith('player_goal')) return 'Marcatore';
   if (t.startsWith('player_')) return 'Cartellino giocatore';
-  if (t.includes('scorer') || t.startsWith('marcator')) return 'Marcatore';
   return type.replace(/_/g, ' ');
 }
 
