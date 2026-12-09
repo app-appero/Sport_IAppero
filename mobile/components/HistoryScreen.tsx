@@ -11,7 +11,14 @@ import { SPORTS, type SportId } from '@/components/SportRail';
 import { SportThemeProvider, useSportPalette, useThemedStyles } from '@/components/SportTheme';
 import { marketLabel, marketsForSport } from '@/constants/markets';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
-import { useHistoryBreakdown, useHistoryHits, useHistoryPredictions, useHistoryStats } from '@/hooks/queries';
+import {
+  useHistoryBreakdown,
+  useHistoryHits,
+  useHistoryPeriodTotals,
+  useHistoryPredictions,
+  useHistoryStats,
+} from '@/hooks/queries';
+import { marketCount } from '@/utils/historyCounts';
 import { useOnline } from '@/hooks/useOnline';
 import type {
   HistoryBreakdownCompetition,
@@ -85,6 +92,15 @@ function HistoryBody({
 
   const sportLabel = SPORTS.find((x) => x.value === sport)?.label ?? sport;
   const marketOptions = marketsForSport(sport);
+  // Numeri del pannello: chiesti solo a pannello aperto, con le query già in cache quando ci sono.
+  const periodTotals = useHistoryPeriodTotals({
+    sport,
+    market,
+    periods: PERIOD_OPTIONS.map((o) => ({ value: o.value, from: periodFrom(o.value, romeToday()) })),
+    enabled: sheetOpen,
+  });
+  const allMarkets = useHistoryStats({ sport, from, enabled: sheetOpen });
+  const marketGroups = allMarkets.data?.groups;
   const marketName = market ? marketOptions.find((o) => o.value === market)?.label : undefined;
   const summaryTitle = [sportLabel, periodLabel(period), marketName].filter(Boolean).join(' · ');
   const summaryLine = stats.data
@@ -300,6 +316,7 @@ function HistoryBody({
             options: PERIOD_OPTIONS.map((o) => ({
               key: o.value,
               label: o.label,
+              count: periodTotals[o.value],
               selected: period === o.value,
               onPress: () => setPeriod(o.value),
             })),
@@ -309,13 +326,16 @@ function HistoryBody({
             options: marketOptions.map((o) => ({
               key: o.value ?? 'all',
               label: o.label,
+              count: marketGroups ? marketCount(marketGroups, o.value) : undefined,
               selected: market === o.value,
               onPress: () => setMarket(o.value),
             })),
+            note: 'I numeri sono le giocate registrate nel periodo scelto; a zero l’opzione è spenta.',
           },
         ]}
-        resultCount={0}
-        applyLabel="Mostra lo storico"
+        resultCount={stats.data?.totals.total ?? 0}
+        unit={{ one: 'giocata', many: 'giocate' }}
+        applyLabel={stats.data ? undefined : 'Mostra lo storico'}
         onReset={
           activeCount > 0
             ? () => {

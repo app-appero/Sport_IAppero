@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   getCompetitions,
@@ -201,13 +201,41 @@ export function useEventBookings(eventId: string, enabled = true, opts: { poll?:
   });
 }
 
-export function useHistoryStats(opts?: { sport?: string; market?: string; from?: string }) {
+export function useHistoryStats(opts?: { sport?: string; market?: string; from?: string; enabled?: boolean }) {
+  const { enabled = true, ...filters } = opts ?? {};
   return useQuery({
-    queryKey: ['history', 'stats', opts?.sport ?? null, opts?.market ?? null, opts?.from ?? null],
-    queryFn: () => getHistoryStats(opts),
+    queryKey: ['history', 'stats', filters.sport ?? null, filters.market ?? null, filters.from ?? null],
+    queryFn: () => getHistoryStats(filters),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
+    enabled,
   });
+}
+
+/**
+ * Totale delle giocate per ogni periodo (stessi sport e mercato): i numeri accanto a
+ * Sempre / Ultimi 30 giorni / Ultimi 7 giorni. Chiede /history/stats una volta per periodo,
+ * solo quando serve (pannello aperto); stessa chiave della query principale, quindi in cache.
+ */
+export function useHistoryPeriodTotals(opts: {
+  sport: string;
+  market?: string;
+  periods: { value: string; from?: string }[];
+  enabled: boolean;
+}): Record<string, number | undefined> {
+  const results = useQueries({
+    queries: opts.periods.map((p) => ({
+      queryKey: ['history', 'stats', opts.sport, opts.market ?? null, p.from ?? null],
+      queryFn: () => getHistoryStats({ sport: opts.sport, market: opts.market, from: p.from }),
+      staleTime: 60_000,
+      enabled: opts.enabled,
+    })),
+  });
+  const out: Record<string, number | undefined> = {};
+  opts.periods.forEach((p, i) => {
+    out[p.value] = results[i]?.data?.totals.total;
+  });
+  return out;
 }
 
 /** Per competition: teams/players involved in the plays, most "prese" first. */
