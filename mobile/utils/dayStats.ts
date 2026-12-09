@@ -7,6 +7,7 @@ import {
   type DecisionTotal,
 } from '@/utils/decisionTotals';
 import { isHitMarket } from '@/utils/hitMarkets';
+import { hasModelPick } from '@/utils/modelPick';
 import { outcomeTone, type OutcomeTone } from '@/utils/outcome';
 
 export type MarketStat = {
@@ -94,7 +95,8 @@ export function buildDayStats(
       }
     }
     const markets: MarketStat[] = item.predictions
-      .filter((prediction) => !isHitMarket(prediction.prediction.type))
+      // Senza scelta del modello (es. cartellini con segnale spento) non c'è nulla da contare.
+      .filter((prediction) => !isHitMarket(prediction.prediction.type) && hasModelPick(prediction))
       .map((prediction) => ({ prediction, tone: outcomeTone(prediction) }));
     let eh = 0;
     let em = 0;

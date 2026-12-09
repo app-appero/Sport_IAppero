@@ -170,7 +170,10 @@ def test_day_feed_keeps_provider_decision_labels():
     assert "BORDERLINE" in codes
     assert "NO BET" in codes
     assert "SENZA QUOTA" in codes
-    assert all(p.decision is not None and p.decision.code for p in preds)
+    # A cards line with its signal off has no pick, so no decision either.
+    picked = [p for p in preds if p.prediction.selection.id != mapper.NO_PICK_ID]
+    assert len(picked) < len(preds)
+    assert all(p.decision is not None and p.decision.code for p in picked)
 
 
 def test_day_feed_without_1x2_keeps_legacy_h2h_dc():
@@ -497,3 +500,26 @@ def test_day_feed_line_cards_named_by_class_code_still_match():
     pred = _day_map(_day_row("1552176"))["cards_line_3_5"]
     assert pred.prediction.selection.id == "under"
     assert pred.decision is not None and pred.decision.code == "SENZA QUOTA"
+
+
+def test_day_feed_cards_line_with_signal_off_has_no_pick():
+    """Cards: the engine's signal is Under only at P(Over) <= the line's threshold.
+    Signal off (Over 3.5 at 70%) = no model pick: no badge, decision, hit/miss."""
+    row = _day_row("1552176")
+    cards = row["predictions"]["cards_line_3_5"]
+    cards.update(prediction=1, probability=0.70, correct=False)
+    cards["line_market_signal"]["signal"] = False
+
+    pred = _day_map(row)["cards_line_3_5"]
+    assert pred.prediction.selection.id == mapper.NO_PICK_ID
+    assert pred.prediction.confidence is None
+    assert pred.correct is None
+    assert pred.decision is None
+    sides = {p.key: p.value for p in pred.probabilities}
+    assert sides == {"over": pytest.approx(0.70), "under": pytest.approx(0.30)}
+
+
+def test_day_feed_cards_line_with_signal_on_keeps_the_under_pick():
+    pred = _day_map(_day_row("1552176"))["cards_line_3_5"]
+    assert pred.prediction.selection.id == "under"
+    assert pred.prediction.confidence == pytest.approx(1 - 0.3707449081327446)

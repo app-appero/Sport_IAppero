@@ -13,6 +13,7 @@ import { DECISION_DISCLAIMER } from '@/utils/decisionFilter';
 import { formatApiError } from '@/utils/formatApiError';
 import { outcomeTone, scoreForMarket } from '@/utils/outcome';
 import { selectionLabel } from '@/utils/selectionLabel';
+import { h2hDoubleChancePick } from '@/utils/modelPick';
 import { formatDecimal } from '@/utils/numbers';
 import { formatProbability, outcomesFor } from '@/utils/probability';
 
@@ -110,6 +111,7 @@ function PredictionDetail() {
   const scoreLine = scoreForMarket(item.event, item.prediction.type);
   const recommendedKey = (item.prediction.selection.id || '').toLowerCase();
   const outcomes = outcomesFor(item);
+  const dcPick = h2hDoubleChancePick(item);
   const pricing = item.pricing;
   const decision = item.decision;
   const hasExtras =
@@ -163,6 +165,12 @@ function PredictionDetail() {
             );
           })}
         </View>
+        {dcPick ? (
+          <Text style={styles.tone}>
+            Scelta del modello · {dcPick} della doppia chance
+            {item.prediction.confidence != null ? ` · ${fmtPct(item.prediction.confidence)}` : ''}
+          </Text>
+        ) : null}
 
         <Text style={styles.section}>Stima del modello e quote</Text>
         {decision?.low_reliability ? <LowReliabilityBadge /> : null}

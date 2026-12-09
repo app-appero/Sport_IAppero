@@ -1,4 +1,5 @@
 import type { Event, UnifiedPrediction } from '@/types/api';
+import { hasModelPick } from '@/utils/modelPick';
 
 export type OutcomeTone = 'hit' | 'miss' | null;
 
@@ -201,6 +202,7 @@ function deriveCorrect(pred: UnifiedPrediction): boolean | null {
 }
 
 export function outcomeTone(pred: UnifiedPrediction): OutcomeTone {
+  if (!hasModelPick(pred)) return null;
   // Prefer score-based settlement: upstream `correct` flags from Soccer Oracle
   // are frequently wrong (X2 miss on 2-2, DRAW hit on 1-2, etc.).
   const derived = deriveCorrect(pred);

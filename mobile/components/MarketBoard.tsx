@@ -9,6 +9,7 @@ import type { UnifiedPrediction } from '@/types/api';
 import { outcomeTone, scoreForMarket } from '@/utils/outcome';
 import { selectionLabel } from '@/utils/selectionLabel';
 import { displayOutcomes } from '@/utils/probability';
+import { h2hDoubleChancePick } from '@/utils/modelPick';
 import {
   deriveFromThreeWay,
   exactGrid,
@@ -106,7 +107,14 @@ export function MarketBoard({ item, date }: Props) {
       </View>
       )}
 
-      {derived ? <DerivedEsito derived={derived} home={derived.homeName} away={derived.awayName} /> : null}
+      {derived ? (
+        <DerivedEsito
+          derived={derived}
+          home={derived.homeName}
+          away={derived.awayName}
+          pick={h2hDoubleChancePick(item)}
+        />
+      ) : null}
 
       {overlapping ? (
         <Text style={styles.hint}>Le fasce si sovrappongono: le percentuali non sommano 100%.</Text>
@@ -127,8 +135,20 @@ function threeWayDerived(item: UnifiedPrediction): Derived | null {
 }
 
 /** Draw No Bet e doppia chance ricavati dalle stesse tre probabilità dell'1X2. */
-function DerivedEsito({ derived, home, away }: { derived: Derived; home: string; away: string }) {
+function DerivedEsito({
+  derived,
+  home,
+  away,
+  pick,
+}: {
+  derived: Derived;
+  home: string;
+  away: string;
+  /** Scelta del modello quando cade sulla doppia chance (1X2 «non casa» = X2). */
+  pick: string | null;
+}) {
   const styles = useThemedStyles(makeStyles);
+  const colors = useSportPalette();
   const dcRows = [
     { label: '1X', value: derived.dc.homeDraw },
     { label: 'X2', value: derived.dc.drawAway },
@@ -144,13 +164,20 @@ function DerivedEsito({ derived, home, away }: { derived: Derived; home: string;
           <Text style={styles.derivedCell} numberOfLines={1}>{`${away} ${pctLabel(derived.dnb.away)}`}</Text>
         </View>
       </View>
-      <View style={styles.derivedRow} accessible accessibilityLabel={`Doppia chance: ${dcRows.map((r) => `${r.label} ${pctLabel(r.value)}`).join(', ')}`}>
+      <View style={styles.derivedRow} accessible accessibilityLabel={`Doppia chance: ${dcRows.map((r) => `${r.label} ${pctLabel(r.value)}`).join(', ')}${pick ? `, scelta del modello ${pick}` : ''}`}>
         <Text style={styles.derivedName}>Doppia chance</Text>
         <View style={styles.derivedCells}>
           {dcRows.map((r) => (
-            <Text key={r.label} style={styles.derivedCell}>{`${r.label} ${pctLabel(r.value)}`}</Text>
+            <Text key={r.label} style={[styles.derivedCell, r.label === pick && styles.derivedCellHot]}>
+              {`${r.label} ${pctLabel(r.value)}`}
+            </Text>
           ))}
         </View>
+        {pick ? (
+          <View style={[styles.badge, styles.derivedBadge, { backgroundColor: colors.accent }]}>
+            <Text style={styles.badgeText}>{`Scelta del modello · ${pick}`}</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={styles.hint}>Draw No Bet: se finisce pari il mercato è nullo, conta solo 1 contro 2.</Text>
     </View>
@@ -361,6 +388,13 @@ const makeStyles = (colors: Palette) =>
       paddingVertical: 6,
       overflow: 'hidden',
     },
+    derivedCellHot: {
+      color: colors.accentDeep,
+      borderWidth: 1,
+      borderColor: colors.accent,
+      backgroundColor: colors.surfaceElevated,
+    },
+    derivedBadge: { alignSelf: 'flex-start', marginTop: 2 },
     exactTop: {
       flexDirection: 'row',
       alignItems: 'center',

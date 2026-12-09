@@ -52,6 +52,11 @@ H2H_LABELS = {
 }
 _BINARY_CLASS_ZERO = (0, "0")
 
+# Line markets whose engine signal is off: the model shows the odds of both
+# sides but recommends neither, so there is no pick to badge, settle or count.
+NO_PICK_ID = "no_pick"
+NO_PICK_NAME = "Nessuna scelta"
+
 
 def _as_list(payload: Any) -> list[Any]:
     if payload is None:
@@ -444,6 +449,10 @@ def _selection_for_market(
     if market.startswith("cards_line_"):
         signal = market_payload.get("line_market_signal")
         if isinstance(signal, dict) and signal.get("direction"):
+            # The direction is fixed per line (cards: always "under"); only an
+            # active signal is a pick. Signal off = the engine picks nothing here.
+            if signal.get("signal") is not True:
+                return Selection(id=NO_PICK_ID, name=NO_PICK_NAME)
             direction = str(signal["direction"]).lower()
             line = market.replace("cards_line_", "").replace("_", ".")
             return Selection(id=direction, name=f"{direction.title()} {line}")
@@ -1014,7 +1023,10 @@ def map_market_prediction(
             _dig(decision_card, "predicted_probability", "p_model")
         )
 
-    correct = _resolve_correct(market, selection, event, market_payload)
+    no_pick = selection.id == NO_PICK_ID
+    if no_pick:
+        confidence = None
+    correct = None if no_pick else _resolve_correct(market, selection, event, market_payload)
     # PLAY / BORDERLINE / NO BET always come from the engine's decision card.
     decision = _decision_from_card(decision_card)
 
