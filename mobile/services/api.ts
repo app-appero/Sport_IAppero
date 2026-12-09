@@ -5,6 +5,7 @@ import type {
   AdminPermissionList,
   AdminEventRefreshResponse,
   HistoryBreakdown,
+  HistoryHits,
   AdminRefreshResponse,
   AdminRefreshStatus,
   AdminUser,
@@ -369,6 +370,14 @@ export function getHistoryBreakdown(opts?: { sport?: string; market?: string; fr
   if (opts?.from) params.set('from', opts.from);
   const q = params.toString() ? `?${params}` : '';
   return getJson<HistoryBreakdown>(`/api/v1/history/breakdown${q}`);
+}
+
+export function getHistoryHits(opts?: { sport?: string; from?: string }) {
+  const params = new URLSearchParams();
+  if (opts?.sport) params.set('sport', opts.sport);
+  if (opts?.from) params.set('from', opts.from);
+  const q = params.toString() ? `?${params}` : '';
+  return getJson<HistoryHits>(`/api/v1/history/hits${q}`);
 }
 
 export function getHistoryPredictions(opts?: {

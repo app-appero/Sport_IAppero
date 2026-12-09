@@ -10,7 +10,7 @@ import { SportRail, SPORTS, type SportId } from '@/components/SportRail';
 import { SportThemeProvider, useSportPalette, useThemedStyles } from '@/components/SportTheme';
 import { marketLabel, marketsForSport } from '@/constants/markets';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
-import { useHistoryBreakdown, useHistoryPredictions, useHistoryStats } from '@/hooks/queries';
+import { useHistoryBreakdown, useHistoryHits, useHistoryPredictions, useHistoryStats } from '@/hooks/queries';
 import { useOnline } from '@/hooks/useOnline';
 import type {
   HistoryBreakdownCompetition,
@@ -19,6 +19,7 @@ import type {
   SettlementStatus,
 } from '@/types/api';
 import { formatApiError } from '@/utils/formatApiError';
+import { hitMarketLabel, hitPickLine } from '@/utils/hitMarkets';
 import {
   STATUS_LABEL,
   barShares,
@@ -71,6 +72,7 @@ function HistoryBody({
   const from = useMemo(() => periodFrom(period, romeToday()), [period]);
   const stats = useHistoryStats({ sport, market, from });
   const breakdown = useHistoryBreakdown({ sport, market, from });
+  const hits = useHistoryHits({ sport, from });
   const list = useHistoryPredictions({ sport, market, status, from });
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
 
@@ -109,11 +111,38 @@ function HistoryBody({
               ? ` ${excludedNote(stats.data.excluded_not_pre_match)}`
               : ''}
           </Text>
-          {stats.data.groups.length > 0 ? (
+          {stats.data.by_type && stats.data.by_type.length > 0 ? (
+            <>
+              <Text style={styles.section}>Per tipologia</Text>
+              {stats.data.by_type.map((t) => (
+                <GroupCard key={`${t.sport}-${t.type}`} title={t.label} counts={t} />
+              ))}
+            </>
+          ) : stats.data.groups.length > 0 ? (
             <>
               <Text style={styles.section}>Per mercato</Text>
               {groupsByMarket(stats.data.groups).map((g) => (
                 <GroupCard key={g.market} title={marketLabel(g.market)} counts={g} />
+              ))}
+            </>
+          ) : null}
+          {hits.data && hits.data.items.length > 0 ? (
+            <>
+              <Text style={styles.section}>Colpi presi</Text>
+              <Text style={styles.note}>
+                Risultato esatto, marcatori e cartellini giocatore: nessuna percentuale di successo, solo i colpi andati a segno.
+              </Text>
+              {hits.data.items.map((h) => (
+                <View key={h.revision_id} style={styles.group}>
+                  <View style={styles.groupHead}>
+                    <Text style={styles.groupTitle} numberOfLines={1}>
+                      {hitMarketLabel(h.market)}
+                    </Text>
+                    <Text style={styles.rowMeta}>{formatKickoffDay(h.kickoff_at)}</Text>
+                  </View>
+                  <Text style={styles.groupSub}>{h.event_name ?? `Partita ${h.event_id}`}</Text>
+                  <Text style={styles.groupSub}>{hitPickLine(h.selection, h.probability)}</Text>
+                </View>
               ))}
             </>
           ) : null}
