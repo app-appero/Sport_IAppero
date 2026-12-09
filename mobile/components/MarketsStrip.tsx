@@ -15,7 +15,7 @@ import { LockIcon } from '@/components/LockIcon';
 import { OutcomeDot } from '@/components/OutcomeDot';
 import { ProbabilityRing } from '@/components/ProbabilityRing';
 import { useSportPalette, useThemedStyles } from '@/components/SportTheme';
-import { marketLabel } from '@/constants/markets';
+import { predictionTitle } from '@/constants/markets';
 import { GUEST_FREE_MARKETS } from '@/utils/access';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import type { UnifiedPrediction } from '@/types/api';
@@ -199,7 +199,7 @@ function RingItem({ pred, bg }: { pred: UnifiedPrediction; bg: string }) {
         ) : null}
       </View>
       <Text style={styles.market} numberOfLines={1}>
-        {marketLabel(pred.prediction.type)}
+        {predictionTitle(pred.prediction)}
       </Text>
       <View style={styles.pickRow}>
         <Text style={styles.pick} numberOfLines={1}>

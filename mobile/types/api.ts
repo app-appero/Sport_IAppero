@@ -62,6 +62,8 @@ export interface PredictionValue {
   type: string;
   selection: Selection;
   confidence: number | null;
+  /** Linea del mercato (handicap game, Over/Under game, ...) quando il motore ne pubblica più d'una. */
+  line?: number | null;
 }
 
 export interface Probability {

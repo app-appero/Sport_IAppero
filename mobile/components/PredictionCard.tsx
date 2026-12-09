@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ConfidenceBar } from '@/components/ConfidenceBar';
-import { marketLabel } from '@/constants/markets';
+import { predictionTitle } from '@/constants/markets';
 import { useThemedStyles } from '@/components/SportTheme';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import type { UnifiedPrediction } from '@/types/api';
@@ -27,7 +27,7 @@ export function PredictionCard({ item, index = 0, onPress }: Props) {
           <Text style={styles.badge}>
             {(item.event.competition?.name || item.sport).toUpperCase()}
           </Text>
-          <Text style={styles.market}>{marketLabel(item.prediction.type)}</Text>
+          <Text style={styles.market}>{predictionTitle(item.prediction)}</Text>
         </View>
         <Text style={styles.event}>{item.event.name}</Text>
         <Text style={styles.pickLabel}>Prediction</Text>
