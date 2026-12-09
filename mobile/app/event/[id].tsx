@@ -32,6 +32,7 @@ import { isScorersUnsupported } from '@/utils/scorers';
 
 const PLAYERS = 'scorers';
 const BOOKINGS = 'bookings';
+const NO_MARKETS = 'no-markets';
 
 function sortMarkets(items: UnifiedPrediction[]): UnifiedPrediction[] {
   return [...items].sort((a, b) => compareMarkets(a.prediction, b.prediction));
@@ -123,6 +124,10 @@ function EventDetail() {
     label: `${group.label} · ${items.filter((item) => marketGroup(item.prediction.type).id === group.id).length}`,
     value: group.id,
   }));
+  // Nessun mercato arrivato: la prima sezione resta «Mercati» e lo dice, invece di aprire
+  // in silenzio Marcatori/Ammoniti come se i mercati non esistessero.
+  const noMarkets = allItems.length === 0;
+  if (noMarkets) sections.push({ label: 'Mercati · 0', value: NO_MARKETS });
   if (isFootball) {
     sections.push({ label: 'Marcatori', value: PLAYERS });
     if (BOOKINGS_API_READY) sections.push({ label: 'Ammoniti', value: BOOKINGS });
@@ -151,36 +156,38 @@ function EventDetail() {
         ) : statusLabel ? (
           <Text style={styles.score}>Stato · {statusLabel}</Text>
         ) : null}
-        {active && !showingPlayers ? (
+        {active && !showingPlayers && !noMarkets ? (
           <Text style={styles.subtitle}>
             {visibleMarkets.length} mercati · {activeLabel} · la scelta del modello è l’unica contata in statistica
           </Text>
         ) : null}
         {active ? (
           <View style={styles.filterRow}>
-            <Pressable
-              onPress={() => setSheetOpen(true)}
-              style={[styles.filterBtn, decisionActive && styles.filterBtnOn]}
-              accessibilityRole="button"
-              accessibilityLabel={
-                decisionActive ? `Filtro scelta del modello: ${decisionLabel}. Tocca per cambiare` : 'Filtra per scelta del modello'
-              }
-            >
-              <Svg width={18} height={18} viewBox="0 0 18 18">
-                <Path
-                  d="M2.5 3.5h13l-5 6.2V14l-3 1.5V9.7l-5-6.2z"
-                  fill="none"
-                  stroke={decisionActive ? colors.onAccent : colors.ink}
-                  strokeWidth={1.6}
-                  strokeLinejoin="round"
-                />
-              </Svg>
-              {decisionActive ? (
-                <Text style={styles.filterBtnText} maxFontSizeMultiplier={1.2}>
-                  {decisionLabel}
-                </Text>
-              ) : null}
-            </Pressable>
+            {noMarkets ? null : (
+              <Pressable
+                onPress={() => setSheetOpen(true)}
+                style={[styles.filterBtn, decisionActive && styles.filterBtnOn]}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  decisionActive ? `Filtro scelta del modello: ${decisionLabel}. Tocca per cambiare` : 'Filtra per scelta del modello'
+                }
+              >
+                <Svg width={18} height={18} viewBox="0 0 18 18">
+                  <Path
+                    d="M2.5 3.5h13l-5 6.2V14l-3 1.5V9.7l-5-6.2z"
+                    fill="none"
+                    stroke={decisionActive ? colors.onAccent : colors.ink}
+                    strokeWidth={1.6}
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+                {decisionActive ? (
+                  <Text style={styles.filterBtnText} maxFontSizeMultiplier={1.2}>
+                    {decisionLabel}
+                  </Text>
+                ) : null}
+              </Pressable>
+            )}
             <View style={styles.chips}>
               <FilterChips
                 options={sections}
@@ -215,12 +222,16 @@ function EventDetail() {
             ListEmptyComponent={
               <EmptyState
                 title={
-                  decision === 'all'
-                    ? 'Nessun mercato per questo evento'
-                    : 'Nessun mercato in questo stato'
+                  noMarkets
+                    ? 'Mercati non disponibili per questa partita'
+                    : decision === 'all'
+                      ? 'Nessun mercato per questo evento'
+                      : 'Nessun mercato in questo stato'
                 }
                 subtitle={
-                  decision === 'all'
+                  noMarkets
+                    ? 'Il server non ha mandato previsioni per questa partita. Riprova tra poco; marcatori e ammoniti restano qui accanto.'
+                    : decision === 'all'
                     ? 'Prova a tornare indietro e riaprire la card, oppure cambia giorno.'
                     : 'Questo stato non ha previsioni su questa partita.'
                 }
