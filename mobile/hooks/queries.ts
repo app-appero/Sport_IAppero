@@ -10,6 +10,7 @@ import {
   getHealthProviders,
   getHistoryPredictions,
   getHistoryBreakdown,
+  getHistoryHits,
   getHistoryStats,
   getPrediction,
   getPredictions,
@@ -214,6 +215,16 @@ export function useHistoryBreakdown(opts?: { sport?: string; market?: string; fr
   return useQuery({
     queryKey: ['history', 'breakdown', opts?.sport ?? null, opts?.market ?? null, opts?.from ?? null],
     queryFn: () => getHistoryBreakdown(opts),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** "Colpi presi": solo risultato esatto, marcatori e cartellini giocatore andati a segno. */
+export function useHistoryHits(opts?: { sport?: string; from?: string }) {
+  return useQuery({
+    queryKey: ['history', 'hits', opts?.sport ?? null, opts?.from ?? null],
+    queryFn: () => getHistoryHits(opts),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });

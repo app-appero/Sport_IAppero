@@ -35,6 +35,20 @@ async def stats(
         )
 
 
+@router.get("/hits")
+async def hits(
+    sport: str | None = Query(default=None),
+    date_from: date | None = Query(default=None, alias="from"),
+    date_to: date | None = Query(default=None, alias="to"),
+    limit: int = Query(default=100, ge=1, le=200),
+) -> dict:
+    """Colpi presi (risultato esatto, marcatori, cartellini giocatore): solo quelli andati a segno."""
+    async with _maker()() as session:
+        return await history.compute_hits(
+            session, sport=sport, date_from=date_from, date_to=date_to, limit=limit,
+        )
+
+
 @router.get("/breakdown")
 async def breakdown(
     sport: str | None = Query(default=None),

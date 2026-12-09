@@ -8,10 +8,13 @@ export type MarketGroup = {
 const GROUPS: { id: string; label: string; order: number; match: (type: string) => boolean }[] = [
   { id: 'h2h', label: '1X2', order: 10, match: (type) => type === 'h2h' },
   { id: 'dc', label: 'Doppia chance', order: 20, match: (type) => type === 'dc' },
+  { id: 'dnb', label: 'Draw No Bet', order: 25, match: (type) => type === 'dnb' },
   { id: 'under_over', label: 'Under/Over gol', order: 30, match: (type) => type.startsWith('under_over_') },
   { id: 'goal_no_goal', label: 'Gol/No Gol', order: 40, match: (type) => type === 'goal_no_goal' },
   { id: 'cards', label: 'Cartellini', order: 50, match: (type) => type.startsWith('cards_line') },
   { id: 'corners', label: 'Calci d’angolo', order: 60, match: (type) => type.startsWith('corners_line') },
+  { id: 'risultato_esatto', label: 'Risultato esatto', order: 70, match: (type) => type === 'risultato_esatto' },
+  { id: 'multigol', label: 'Multigol', order: 75, match: (type) => type === 'multigol' },
   { id: 'match_winner', label: 'Match winner', order: 10, match: (type) => type === 'match_winner' },
   { id: 'first_set', label: 'Primo set', order: 20, match: (type) => type === 'first_set_winner' },
   {
@@ -20,6 +23,8 @@ const GROUPS: { id: string; label: string; order: number; match: (type: string) 
     order: 30,
     match: (type) => type === 'over_under_games' || type === 'total_games',
   },
+  { id: 'number_of_sets', label: 'Numero di set', order: 40, match: (type) => type === 'number_of_sets' },
+  { id: 'handicap_games', label: 'Handicap game', order: 35, match: (type) => type === 'handicap_games' },
 ];
 
 export function marketGroup(type: string): MarketGroup {
@@ -43,6 +48,16 @@ export function compareMarketTypes(a: string, b: string): number {
   const lb = lineSortKey(b);
   if (la !== lb) return la - lb;
   return a.localeCompare(b);
+}
+
+/** Come `compareMarketTypes`, ma a parità di mercato ordina per linea (-4,5 ... +4,5; 20,5 ... 22,5). */
+export function compareMarkets(
+  a: { type: string; line?: number | null },
+  b: { type: string; line?: number | null },
+): number {
+  const byType = compareMarketTypes(a.type, b.type);
+  if (byType !== 0) return byType;
+  return (a.line ?? 0) - (b.line ?? 0);
 }
 
 /** Groups that actually have a prediction, in display order, without duplicates. */

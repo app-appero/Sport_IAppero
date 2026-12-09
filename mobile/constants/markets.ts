@@ -28,6 +28,8 @@ export const TENNIS_MARKETS: MarketOption[] = [
   { label: 'Primo set', value: 'first_set_winner' },
   { label: 'Totale game', value: 'total_games' },
   { label: 'O/U game', value: 'over_under_games' },
+  { label: 'Numero di set', value: 'number_of_sets' },
+  { label: 'Handicap game', value: 'handicap_games' },
 ];
 
 export function marketsForSport(sport: 'football' | 'tennis'): MarketOption[] {
@@ -48,6 +50,11 @@ export function marketLabel(key: string): string {
     first_set_winner: 'Primo set',
     total_games: 'Totale game',
     over_under_games: 'Over/Under game',
+    number_of_sets: 'Numero di set',
+    handicap_games: 'Handicap game',
+    dnb: 'Draw No Bet',
+    risultato_esatto: 'Risultato esatto',
+    multigol: 'Multigol',
   };
   if (display[key]) return display[key];
   if (key.startsWith('cards_line_')) {
@@ -56,4 +63,28 @@ export function marketLabel(key: string): string {
   }
   const all = [...FOOTBALL_MARKETS, ...TENNIS_MARKETS];
   return all.find((m) => m.value === key)?.label ?? key.replace(/_/g, ' ');
+}
+
+const LINE_TITLED = new Set(['over_under_games', 'handicap_games']);
+
+/** Linea con la virgola italiana: 21.5 -> "21,5", -3.5 -> "-3,5". */
+export function formatLine(line: number): string {
+  return String(line).replace('.', ',');
+}
+
+/**
+ * Titolo di una previsione: il nome del mercato più la linea quando ce ne sono diverse
+ * ("Over/Under game 21,5", "Handicap game -3,5"). Gli altri mercati restano col solo nome.
+ */
+export function predictionTitle(prediction: {
+  type: string;
+  line?: number | null;
+}): string {
+  const base = marketLabel(prediction.type);
+  const line = prediction.line;
+  if (LINE_TITLED.has(prediction.type) && typeof line === 'number' && Number.isFinite(line)) {
+    const text = prediction.type === 'handicap_games' && line > 0 ? `+${formatLine(line)}` : formatLine(line);
+    return `${base} ${text}`;
+  }
+  return base;
 }

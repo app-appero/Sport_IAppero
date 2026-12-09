@@ -1143,6 +1143,209 @@ def normalize_match_detail(payload: Any) -> Any:
     return _normalize_match_row(payload) if isinstance(payload, dict) else payload
 
 
+# Mercati del dettaglio partita che non passano dal modello binario "legacy": ognuno ha la sua
+# lavagna di probabilita' e viene mappato da `map_new_markets`.
+BOARD_MARKETS = frozenset({"risultato_esatto", "multigol"})
+
+_EXACT_SCORE_KEY = re.compile(r"^(\d{1,2})-(\d{1,2})$")
+_OTHER_SCORE_KEY = "ALTRO"
+_DNB_LABELS = {"dnb_home": "DNB casa", "dnb_away": "DNB trasferta"}
+
+
+def _dnb_probabilities(
+    payload: dict[str, Any] | None, three_way: dict[str, float]
+) -> dict[str, float] | None:
+    """P(DNB casa), P(DNB trasferta): da `derived` se valido, altrimenti da 1x2 (P1/(P1+P2))."""
+    derived = payload.get("derived") if isinstance(payload, dict) else None
+    if isinstance(derived, dict):
+        home = _clamp_confidence(derived.get("dnb_home"))
+        away = _clamp_confidence(derived.get("dnb_away"))
+        if home is not None and away is not None and 0.0 < home + away <= 1.0 + 1e-6:
+            return {"dnb_home": home, "dnb_away": away}
+    total = three_way["home"] + three_way["away"]
+    if total <= 0:
+        return None
+    return {
+        "dnb_home": three_way["home"] / total,
+        "dnb_away": three_way["away"] / total,
+    }
+
+
+def _multigol_range(key: str) -> tuple[int, int] | None:
+    match = re.match(r"^(\d{1,2})-(\d{1,2})$", key.strip())
+    if not match:
+        return None
+    low, high = int(match.group(1)), int(match.group(2))
+    return (low, high) if low <= high else None
+
+
+def _finished_score(event: Event) -> tuple[int, int] | None:
+    """Final score, only once the match is over (never while it is on)."""
+    if _event_in_play(event):
+        return None
+    score = event.score
+    if score is None or score.home is None or score.away is None:
+        return None
+    return int(score.home), int(score.away)
+
+
+def _board_probabilities(
+    market: str, payload: dict[str, Any]
+) -> list[tuple[str, str, float]]:
+    """(chiave, etichetta, probabilita') delle uscite valide di risultato esatto / multigol."""
+    raw = payload.get("probabilities")
+    if not isinstance(raw, dict):
+        return []
+    rows: list[tuple[str, str, float]] = []
+    for key, value in raw.items():
+        k = str(key).strip()
+        if k.upper() == _OTHER_SCORE_KEY:
+            k = _OTHER_SCORE_KEY
+        p = _clamp_confidence(value)
+        if p is None:
+            continue
+        if market == "risultato_esatto":
+            if k == _OTHER_SCORE_KEY:
+                rows.append((k, "Altro risultato", p))
+            elif _EXACT_SCORE_KEY.match(k):
+                rows.append((k, k, p))
+        elif market == "multigol" and _multigol_range(k) is not None:
+            rows.append((k, f"Multigol {k}", p))
+    if market == "multigol":
+        rows.sort(key=lambda r: _multigol_range(r[0]) or (99, 99))
+    else:
+        rows.sort(key=lambda r: (r[0] == _OTHER_SCORE_KEY, -r[2]))
+    return rows
+
+
+def _board_pick(
+    market: str, rows: list[tuple[str, str, float]], payload: dict[str, Any]
+) -> tuple[str, str, float]:
+    if market == "risultato_esatto":
+        wanted = str(payload.get("most_likely") or "").strip()
+        for row in rows:
+            if row[0] == wanted:
+                return row
+        scores = [r for r in rows if r[0] != _OTHER_SCORE_KEY]
+        return max(scores or rows, key=lambda r: r[2])
+    return max(rows, key=lambda r: r[2])
+
+
+def _settle_board_market(
+    market: str, key: str, event: Event, listed_scores: set[str]
+) -> bool | None:
+    final = _finished_score(event)
+    if final is None:
+        return None
+    home, away = final
+    if market == "dnb":
+        if home == away:
+            return None  # rimborso: ne' vinta ne' persa
+        return home > away if key == "dnb_home" else away > home
+    if market == "risultato_esatto":
+        if key == _OTHER_SCORE_KEY:
+            return f"{home}-{away}" not in listed_scores
+        return key == f"{home}-{away}"
+    if market == "multigol":
+        bounds = _multigol_range(key)
+        return None if bounds is None else bounds[0] <= home + away <= bounds[1]
+    return None
+
+
+def _board_prediction(
+    market: str,
+    event: Event,
+    selection: Selection,
+    probabilities: list[Probability],
+    payload: dict[str, Any] | None,
+    correct: bool | None,
+    live_updated_at: datetime | None,
+) -> UnifiedPrediction:
+    payload = payload or {}
+    confidence = next(
+        (p.value for p in probabilities if p.key == (selection.id or "")), None
+    )
+    model_name = tx.clean_text(payload.get("model_name"))
+    run_id = tx.clean_text(payload.get("run_id"))
+    generated_at = tx.parse_timestamp(payload.get("computed_at"))
+    return UnifiedPrediction(
+        id=f"soccer_{event.id}_{market}",
+        sport=SPORT,
+        event=event,
+        prediction=PredictionValue(type=market, selection=selection, confidence=confidence),
+        probabilities=probabilities,
+        provider=ProviderMetadata(name=PROVIDER, version=run_id),
+        oracle_score=None,
+        generated_at=generated_at,
+        correct=correct,
+        model=tx.model_info(model_name, run_id),
+        availability=tx.availability(confidence),
+        data_freshness=tx.data_freshness(predicted_at=generated_at, live_updated_at=live_updated_at),
+        provenance=tx.provenance(PROVIDER, source="soccer-oracle/dashboard"),
+        anomalies=tx.merge_anomalies(
+            tx.probability_anomalies(confidence, confidence),
+            tx.engine_warnings(payload.get("warnings")),
+        ),
+        raw=payload,
+    )
+
+
+def map_new_markets(
+    nested: dict[str, Any],
+    three_way: dict[str, float] | None,
+    event: Event,
+    live_updated_at: datetime | None = None,
+) -> list[UnifiedPrediction]:
+    """Draw No Bet (da 1x2), risultato esatto e multigol. Una chiave mancante o malformata = niente mercato."""
+    out: list[UnifiedPrediction] = []
+    home = next((p.name for p in event.participants if p.role == "home"), "Home")
+    away = next((p.name for p in event.participants if p.role == "away"), "Away")
+
+    if three_way is not None:
+        one_x_two = nested.get("1x2") if isinstance(nested.get("1x2"), dict) else nested.get("match_result")
+        dnb = _dnb_probabilities(one_x_two if isinstance(one_x_two, dict) else None, three_way)
+        if dnb is not None:
+            names = {"dnb_home": home, "dnb_away": away}
+            probabilities = [
+                Probability(key=key, label=names[key], value=dnb[key])
+                for key in ("dnb_home", "dnb_away")
+            ]
+            best = max(probabilities, key=lambda p: p.value)
+            out.append(
+                _board_prediction(
+                    "dnb",
+                    event,
+                    Selection(id=best.key, name=best.label),
+                    probabilities,
+                    one_x_two if isinstance(one_x_two, dict) else None,
+                    _settle_board_market("dnb", best.key, event, set()),
+                    live_updated_at,
+                )
+            )
+
+    for market in ("risultato_esatto", "multigol"):
+        payload = nested.get(market)
+        if not isinstance(payload, dict):
+            continue
+        rows = _board_probabilities(market, payload)
+        if not rows:
+            continue
+        key, label, _ = _board_pick(market, rows, payload)
+        listed = {r[0] for r in rows}
+        out.append(
+            _board_prediction(
+                market,
+                event,
+                Selection(id=key, name=label),
+                [Probability(key=k, label=lbl, value=v) for k, lbl, v in rows],
+                payload,
+                _settle_board_market(market, key, event, listed),
+                live_updated_at,
+            )
+        )
+    return out
+
+
 def map_row_predictions(raw: dict[str, Any]) -> list[UnifiedPrediction]:
     row = _normalize_match_row(raw)
     event = map_event(row)
@@ -1171,7 +1374,7 @@ def map_row_predictions(raw: dict[str, Any]) -> list[UnifiedPrediction]:
         for market, market_payload in nested.items():
             mkey = str(market)
             # Fold 1x2 board into h2h/dc — do not emit a separate market row.
-            if mkey in {"1x2", "match_result"}:
+            if mkey in {"1x2", "match_result"} or mkey in BOARD_MARKETS:
                 continue
             if not isinstance(market_payload, dict):
                 continue
@@ -1224,6 +1427,7 @@ def map_row_predictions(raw: dict[str, Any]) -> list[UnifiedPrediction]:
                     live_updated_at=live_updated_at,
                 )
             )
+        out.extend(map_new_markets(nested, three_way, event, live_updated_at))
         return out
 
     if isinstance(nested, list):

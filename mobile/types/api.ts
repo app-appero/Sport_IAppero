@@ -62,6 +62,8 @@ export interface PredictionValue {
   type: string;
   selection: Selection;
   confidence: number | null;
+  /** Linea del mercato (handicap game, Over/Under game, ...) quando il motore ne pubblica più d'una. */
+  line?: number | null;
 }
 
 export interface Probability {
@@ -251,6 +253,31 @@ export interface HistoryGroup extends HistoryCounts {
   model_version: string | null;
 }
 
+/** Una tipologia di mercato (Esito 1X2, Doppia chance, Multigol, ...): percentuale propria, mai mescolata. */
+export interface HistoryTypeStat extends HistoryCounts {
+  sport: string;
+  type: string;
+  label: string;
+}
+
+/** Un colpo preso (risultato esatto, marcatore, cartellino giocatore): nessuna percentuale di successo. */
+export interface HistoryHit {
+  revision_id: number;
+  sport: string;
+  event_id: string;
+  event_name: string | null;
+  kickoff_at: string | null;
+  market: string;
+  selection: string;
+  /** Percentuale del modello (0..1). */
+  probability: number | null;
+}
+
+export interface HistoryHits {
+  items: HistoryHit[];
+  count: number;
+}
+
 export interface HistoryBreakdownMarket {
   market: string;
   won: number;
@@ -285,6 +312,8 @@ export interface HistoryStats {
   filters: Record<string, string | null>;
   totals: HistoryCounts;
   groups: HistoryGroup[];
+  /** Per tipologia di mercato; assente sui backend piu' vecchi. */
+  by_type?: HistoryTypeStat[];
   excluded_not_pre_match: number;
   notes: string[];
 }

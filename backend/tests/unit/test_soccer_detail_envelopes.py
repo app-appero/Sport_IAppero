@@ -145,7 +145,9 @@ def test_detail_envelope_maps_predictions_with_provider_decisions(name):
     by_type = _map(payload)
 
     expected = {m for m in load_fixture("soccer", "match_detail_envelope.json")["predictions"] if m != "1x2"}
-    assert set(by_type) == expected
+    # Il board 1x2 alimenta anche il Draw No Bet (mercato nuovo, senza decision card del motore).
+    assert set(by_type) == expected | {"dnb"}
+    assert by_type.pop("dnb").correct is True  # 5-0
     for prediction in by_type.values():
         assert prediction.event.id == "1552176"
         assert prediction.event.name == "Feyenoord vs Utrecht"
@@ -273,6 +275,8 @@ def test_oracle_detail_without_fixture_maps_nothing():
 @pytest.mark.parametrize("name", ["oracle_detail.json", "match.json"])
 def test_flat_detail_rows_keep_mapping_as_before(name):
     by_type = _map(load_fixture("soccer", name))
+    assert "dnb" in by_type  # derivato dal board 1x2, senza decision card
+    by_type.pop("dnb")
     assert len(by_type) == 10
     assert all(p.decision is not None for p in by_type.values())
     assert {p.provenance.decision_source for p in by_type.values()} == {"provider"}

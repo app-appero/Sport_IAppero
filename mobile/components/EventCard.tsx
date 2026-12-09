@@ -9,7 +9,7 @@ import { MarketsStrip } from '@/components/MarketsStrip';
 import { ConfidenceBar } from '@/components/ConfidenceBar';
 import { OutcomeDot } from '@/components/OutcomeDot';
 import { useSportPalette, useThemedStyles } from '@/components/SportTheme';
-import { marketLabel } from '@/constants/markets';
+import { predictionTitle } from '@/constants/markets';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import type { FeedItem, UnifiedPrediction } from '@/types/api';
 import { topMarkets, marketFamily } from '@/utils/cardMarkets';
@@ -329,7 +329,7 @@ export function MarketRow({ item }: { item: UnifiedPrediction }) {
       ]}
     >
       <View style={styles.marketTop}>
-        <Text style={styles.marketName}>{marketLabel(item.prediction.type)}</Text>
+        <Text style={styles.marketName}>{predictionTitle(item.prediction)}</Text>
         <OutcomeDot tone={tone} size={10} />
       </View>
       <Text style={styles.marketPick}>{selectionLabel(item.prediction.selection.name)}</Text>
