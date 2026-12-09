@@ -75,6 +75,8 @@ class PredictionValue(BaseModel):
     type: str
     selection: Selection
     confidence: float | None = None
+    # Linea del mercato (handicap, Over/Under game) quando il motore ne pubblica piu' d'una.
+    line: float | None = None
 
 
 class Probability(BaseModel):
