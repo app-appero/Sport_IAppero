@@ -32,7 +32,8 @@ def test_market_types_football_and_tennis():
 
 
 def test_hit_markets_and_general_total():
-    for m in ("risultato_esatto", "correct_score", "scorer_anytime", "player_cards_yellow"):
+    for m in ("risultato_esatto", "correct_score", "scorer_anytime", "player_cards_yellow",
+              "player_anytime_goalscorer", "player_yellow_card"):
         assert is_hit_market(m) and not in_general_total(m)
     for m in ("multigol", "dnb", "handicap_games", "number_of_sets"):
         assert not is_hit_market(m) and not in_general_total(m)

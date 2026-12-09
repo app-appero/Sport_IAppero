@@ -27,6 +27,8 @@ HIT_MARKET_PREFIXES = (
     "risultato_esatto", "correct_score", "exact_score",
     "scorer", "marcator", "anytime_scorer", "first_scorer",
     "player_card", "player_yellow", "player_booking",
+    # nomi reali di Soccer-Oracle: player_anytime_goalscorer, player_yellow_card
+    "player_anytime", "player_goal",
 )
 # Mercati nuovi: contati solo nella loro tipologia, mai nel totale generale (che resta quello storico).
 NEW_MARKETS = frozenset({"dnb", "multigol", "handicap_games", "number_of_sets"})

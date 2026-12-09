@@ -14,6 +14,9 @@ const HIT_MARKET_PREFIXES = [
   'player_card',
   'player_yellow',
   'player_booking',
+  // nomi reali di Soccer-Oracle: player_anytime_goalscorer, player_yellow_card
+  'player_anytime',
+  'player_goal',
 ];
 
 export function isHitMarket(type: string | null | undefined): boolean {
