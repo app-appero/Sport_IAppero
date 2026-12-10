@@ -37,7 +37,7 @@ export function predictionMatchesMarket(
 
 export const TENNIS_MARKETS: MarketOption[] = [
   { label: 'Tutti', value: undefined },
-  { label: 'Match winner', value: 'match_winner' },
+  { label: 'Vincente', value: 'match_winner' },
   { label: 'Primo set', value: 'first_set_winner' },
   { label: 'Totale game', value: 'total_games' },
   { label: 'O/U game', value: 'over_under_games' },
@@ -59,7 +59,7 @@ export function marketLabel(key: string): string {
     dc: 'Doppia chance',
     cards_line: 'Cartellini',
     cards: 'Cartellini',
-    match_winner: 'Match winner',
+    match_winner: 'Vincente',
     first_set_winner: 'Primo set',
     total_games: 'Totale game',
     over_under_games: 'Over/Under game',

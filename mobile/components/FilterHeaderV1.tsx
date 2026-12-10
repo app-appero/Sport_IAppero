@@ -61,6 +61,7 @@ export function FilterHeaderV1(props: Props) {
                   key={s.value}
                   onPress={() => props.onSportChange(s.value)}
                   style={[styles.segBtn, on && { backgroundColor: pal.accent }]}
+                  hitSlop={{ top: 4, bottom: 4 }}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={s.label}
@@ -79,6 +80,7 @@ export function FilterHeaderV1(props: Props) {
             onPress={() => prev && props.onDateChange(prev)}
             disabled={!prev}
             style={styles.arrow}
+            hitSlop={{ top: 1, bottom: 1, left: 7, right: 7 }}
             accessibilityRole="button"
             accessibilityLabel="Giorno precedente"
           >
@@ -98,6 +100,7 @@ export function FilterHeaderV1(props: Props) {
             onPress={() => next && props.onDateChange(next)}
             disabled={!next}
             style={styles.arrow}
+            hitSlop={{ top: 1, bottom: 1, left: 7, right: 7 }}
             accessibilityRole="button"
             accessibilityLabel="Giorno successivo"
           >
@@ -181,7 +184,7 @@ const makeStyles = (colors: Palette) =>
     },
     segBtn: {
       height: 36,
-      paddingHorizontal: 12,
+      paddingHorizontal: 10,
       borderRadius: radii.pill,
       flexDirection: 'row',
       alignItems: 'center',
@@ -200,7 +203,8 @@ const makeStyles = (colors: Palette) =>
       borderColor: colors.line,
       backgroundColor: colors.surfaceElevated,
     },
-    arrow: { width: 40, height: 42, alignItems: 'center', justifyContent: 'center' },
+    // Freccia stretta (l'area di tocco arriva a 44 con hitSlop) per lasciare spazio a «Oggi · dom 20» sui 360 px.
+    arrow: { width: 30, height: 42, alignItems: 'center', justifyContent: 'center' },
     arrowText: { fontFamily: fonts.bodyBold, fontSize: fs(20), color: colors.inkMuted },
     dayMid: { flex: 1, minWidth: 0, height: 42, alignItems: 'center', justifyContent: 'center' },
     dayText: { fontFamily: fonts.bodyBold, fontSize: fs(14), color: colors.ink },
@@ -208,6 +212,7 @@ const makeStyles = (colors: Palette) =>
     chipRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
     chip: {
       minHeight: 44,
+      minWidth: 44,
       paddingHorizontal: 12,
       borderRadius: radii.pill,
       borderWidth: 1,

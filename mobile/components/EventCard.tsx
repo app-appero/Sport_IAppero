@@ -338,7 +338,8 @@ function tallyTextStyle(styles: ReturnType<typeof makeStyles>, tone: TallyTone) 
 
 function MoreLine({ item, onPress }: { item: FeedItem; onPress?: () => void }) {
   const styles = useThemedStyles(makeStyles);
-  const count = new Set(item.predictions.map((p) => p.prediction.type)).size;
+  // Tutte le previsioni, come nel dettaglio (le linee di una scala contano una per una).
+  const count = item.predictions.length;
   return (
     <Text style={styles.more}>
       {count} {count === 1 ? 'mercato' : 'mercati'}

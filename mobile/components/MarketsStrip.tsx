@@ -169,6 +169,8 @@ function RingItem({ pred, bg, familySize = 1 }: { pred: UnifiedPrediction; bg: s
   const tone = outcomeTone(pred);
   const arc = tone === 'hit' ? colors.hit : tone === 'miss' ? colors.missBadge : colors.accent;
   const decision = decisionCode(pred.decision?.code);
+  const pickText = selectionLabel(pred.prediction.selection.name);
+  const signed = splitSignedLine(pickText);
   return (
     <View style={styles.item}>
       <View style={styles.ringWrap}>
@@ -213,18 +215,35 @@ function RingItem({ pred, bg, familySize = 1 }: { pred: UnifiedPrediction; bg: s
         ) : null}
       </View>
       <Text style={styles.market} numberOfLines={1}>
-        {familySize > 1
-          ? familyLabel(marketFamily(pred.prediction.type)) ?? predictionTitle(pred.prediction)
-          : predictionTitle(pred.prediction)}
+        {/* Nome breve della famiglia anche con una sola linea: la linea è già nella scelta sotto. */}
+        {familyLabel(marketFamily(pred.prediction.type)) ?? predictionTitle(pred.prediction)}
       </Text>
       <View style={styles.pickRow}>
-        <Text style={styles.pick} numberOfLines={1}>
-          {selectionLabel(pred.prediction.selection.name)}
-        </Text>
+        {signed ? (
+          <>
+            {/* Handicap: si accorcia il nome, mai la linea («G. Levinsky +4,5»). */}
+            <Text style={styles.pick} numberOfLines={1}>
+              {signed.name}
+            </Text>
+            <Text style={[styles.pick, styles.pickLine]} numberOfLines={1}>
+              {signed.line}
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.pick} numberOfLines={1}>
+            {pickText}
+          </Text>
+        )}
         <OutcomeDot tone={tone} size={8} />
       </View>
     </View>
   );
+}
+
+/** «Sinner -4,5» -> nome e linea separati; null se la scelta non finisce con una linea con segno. */
+function splitSignedLine(label: string): { name: string; line: string } | null {
+  const m = /^(.*\S)\s+([+\-−]\d+(?:,\d+)?)$/.exec(label);
+  return m ? { name: m[1], line: m[2] } : null;
 }
 
 const makeStyles = (colors: Palette) =>
@@ -278,6 +297,7 @@ const makeStyles = (colors: Palette) =>
       color: colors.ink,
       textAlign: 'center',
     },
+    pickLine: { flexShrink: 0 },
     lockChip: {
       flexDirection: 'row',
       alignItems: 'center',

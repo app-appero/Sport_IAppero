@@ -25,7 +25,7 @@ const GROUPS: { id: string; label: string; order: number; match: (type: string) 
     match: (type) => type === 'handicap_home_1' || type === 'handicap_away_1',
   },
   { id: 'combo', label: 'Combo', order: 78, match: (type) => type.startsWith('combo_') },
-  { id: 'match_winner', label: 'Match winner', order: 10, match: (type) => type === 'match_winner' },
+  { id: 'match_winner', label: 'Vincente', order: 10, match: (type) => type === 'match_winner' },
   { id: 'first_set', label: 'Primo set', order: 20, match: (type) => type === 'first_set_winner' },
   {
     id: 'games',

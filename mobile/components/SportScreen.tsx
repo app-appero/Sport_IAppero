@@ -59,7 +59,7 @@ const SPORT_COPY: Record<SportId, { emptyHint: string }> = {
     emptyHint: 'Nessuna partita per la giornata selezionata.',
   },
   tennis: {
-    emptyHint: 'Nessuna prediction tennis per questa giornata.',
+    emptyHint: 'Nessuna previsione tennis per questa giornata.',
   },
 };
 
@@ -170,6 +170,9 @@ export function SportScreen({
   const filtersActive = Boolean(
     market || competitionId || phase !== 'all' || decision !== 'all' || date !== todayKey(),
   );
+
+  // Solo un altro giorno, senza filtri: la giornata è vuota, non sono i filtri a nasconderla.
+  const onlyOtherDay = !market && !competitionId && phase === 'all' && decision === 'all' && date !== todayKey();
 
   const clearFilters = () => {
     setDate(todayKey());
@@ -342,13 +345,13 @@ export function SportScreen({
                 tone={
                   providerHealth?.status && providerHealth.status !== 'ok' ? 'degraded' : 'empty'
                 }
-                title={filtersActive ? 'Nessun risultato per questi filtri' : 'Nessuna partita'}
+                title={filtersActive && !onlyOtherDay ? 'Nessun risultato per questi filtri' : 'Nessuna partita'}
                 subtitle={
-                  filtersActive
+                  filtersActive && !onlyOtherDay
                     ? 'I dati si sono aggiornati e con questi filtri non resta nessuna partita.'
                     : copy.emptyHint
                 }
-                actionLabel={filtersActive ? 'Azzera filtri' : undefined}
+                actionLabel={onlyOtherDay ? 'Torna a oggi' : filtersActive ? 'Azzera filtri' : undefined}
                 onAction={filtersActive ? clearFilters : undefined}
               />
             }
@@ -452,6 +455,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   list: {
     paddingHorizontal: spacing.lg,
+    // Un po' d'aria tra i filtri e la prima card (prima la card toccava la riga dei filtri).
+    paddingTop: spacing.sm,
     paddingBottom: spacing.lg,
     gap: spacing.md,
   },

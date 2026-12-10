@@ -265,7 +265,7 @@ function HandicapBar({ parts }: { parts: NonNullable<ReturnType<typeof handicapP
             accessible
             accessibilityLabel={`${p.label}, ${pctLabel(p.value)}${p.picked ? ', scelta del modello' : ''}`}
           >
-            <View style={[styles.hcpSwatch, { backgroundColor: shades[i], borderColor: colors.line }]} />
+            <View style={[styles.hcpSwatch, { backgroundColor: shades[i], borderColor: colors.inkMuted }]} />
             <Text style={[styles.hcpText, p.picked && { color: colors.accentText }]} numberOfLines={1}>
               {p.label}
             </Text>

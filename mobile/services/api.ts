@@ -11,6 +11,7 @@ import type {
   AdminUser,
   AdminUserList,
   CompetitionListResponse,
+  Event,
   EventListResponse,
   EventBookingsResponse,
   EventScorersResponse,
@@ -301,17 +302,20 @@ export function getPrediction(id: string, opts?: { date?: string }) {
 export async function getEventPredictions(
   eventId: string,
   opts?: { sport?: string; date?: string },
-) {
+): Promise<PredictionListResponse & { event?: Event }> {
   const params = new URLSearchParams();
   if (opts?.sport) params.set('sport', opts.sport);
   if (opts?.date) params.set('date', opts.date);
   const q = params.toString() ? `?${params}` : '';
 
   // Prefer feed snapshot / provider rebuild on BFF event detail.
+  // La partita del dettaglio resta anche senza mercati: nome e orario invece di «Evento 123».
+  let event: Event | undefined;
   try {
     const snap = await getJson<FeedItem>(
       `/api/v1/events/${encodeURIComponent(eventId)}${q}`,
     );
+    event = snap?.event ?? undefined;
     if (snap?.predictions?.length) {
       return {
         items: snap.predictions,
@@ -326,9 +330,10 @@ export async function getEventPredictions(
   } catch {
     // fall through
   }
-  return getJson<PredictionListResponse>(
+  const list = await getJson<PredictionListResponse>(
     `/api/v1/events/${encodeURIComponent(eventId)}/predictions${q}`,
   );
+  return event && !list.items?.length ? { ...list, event } : list;
 }
 
 export function getEventScorers(eventId: string) {

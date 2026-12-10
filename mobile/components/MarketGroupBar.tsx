@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useSportPalette, useThemedStyles } from '@/components/SportTheme';
+import { useThemedStyles } from '@/components/SportTheme';
 import { fonts, fs, radii, spacing, type Palette } from '@/constants/theme';
 import {
   GROUP_PREFIX,
@@ -29,7 +29,6 @@ const countText = (n: number) => (n === 1 ? '1 partita' : `${n} partite`);
  * un gruppo con un solo mercato si sceglie subito.
  */
 export function MarketGroupBar({ sport, value, onChange, countFor }: Props) {
-  const colors = useSportPalette();
   const styles = useThemedStyles(makeStyles);
   const groups = marketGroupsForSport(sport);
   const activeGroup = groupForSelection(sport, value);
@@ -115,11 +114,6 @@ export function MarketGroupBar({ sport, value, onChange, countFor }: Props) {
                   </Pressable>
                 );
               })}
-              {sport === 'football' ? (
-                <Text style={[styles.note, { color: colors.inkMuted }]} maxFontSizeMultiplier={1.3}>
-                  Draw No Bet, Multigol e Risultato esatto sono nel dettaglio di ogni partita.
-                </Text>
-              ) : null}
             </SafeAreaView>
           ) : null}
         </View>
@@ -132,7 +126,7 @@ const makeStyles = (colors: Palette) =>
   StyleSheet.create({
     bar: {
       flexDirection: 'row',
-      gap: spacing.sm,
+      gap: 6,
       paddingHorizontal: spacing.md,
       paddingTop: spacing.sm,
       paddingBottom: spacing.xs,
@@ -140,20 +134,24 @@ const makeStyles = (colors: Palette) =>
       borderTopColor: colors.line,
       backgroundColor: colors.surface,
     },
+    // Larghezza secondo il testo (che però può accorciarsi): «Cartellini ▴» non viene più tagliato
+    // per dare a «Tutti» lo stesso spazio.
     btn: {
-      flex: 1,
-      minWidth: 0,
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 'auto',
+      minWidth: 44,
       minHeight: 44,
       borderRadius: radii.pill,
       borderWidth: 1,
       borderColor: colors.line,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 6,
+      paddingHorizontal: 8,
     },
     btnOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
     btnOff: { borderColor: colors.track },
-    btnText: { fontFamily: fonts.bodyMedium, fontSize: fs(14), color: colors.ink },
+    btnText: { fontFamily: fonts.bodyMedium, fontSize: fs(13), color: colors.ink },
     btnTextOn: { fontFamily: fonts.bodyBold, color: colors.accentText },
     btnTextOff: { color: colors.inkMuted },
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
@@ -186,5 +184,4 @@ const makeStyles = (colors: Palette) =>
     rowTextOn: { fontFamily: fonts.bodyBold, color: colors.accentText },
     rowTextOff: { color: colors.inkMuted },
     rowCount: { fontFamily: fonts.bodyBold, fontSize: fs(15), color: colors.ink },
-    note: { fontFamily: fonts.body, fontSize: fs(12), lineHeight: fs(17) },
   });

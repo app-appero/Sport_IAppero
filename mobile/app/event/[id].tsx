@@ -104,7 +104,7 @@ function EventDetail() {
 
   const allItems = sortMarkets(query.data?.items ?? []);
   const items = allItems.filter((item) => predictionMatchesDecision(item, decision));
-  const event = allItems[0]?.event;
+  const event = allItems[0]?.event ?? query.data?.event;
   const title = event?.name ?? `Evento ${id}`;
   const timeLabel = formatEventTime(event?.start_time ?? null, event?.local_time);
   const scoreSample = event
@@ -158,7 +158,7 @@ function EventDetail() {
         ) : null}
         {active && !showingPlayers && !noMarkets ? (
           <Text style={styles.subtitle}>
-            {visibleMarkets.length} mercati · {activeLabel} · la scelta del modello è l’unica contata in statistica
+            {visibleMarkets.length} {visibleMarkets.length === 1 ? 'mercato' : 'mercati'} · {activeLabel} · la scelta del modello è l’unica contata in statistica
           </Text>
         ) : null}
         {active ? (

@@ -143,7 +143,7 @@ function HistoryBody({
         <>
           <Hero counts={stats.data.totals} sport={sport} period={period} />
           <Text style={styles.note}>
-            Storico delle sole giocate consigliate (PLAY): le altre non sono contate. La percentuale conta solo prese e perse; annullate e in attesa non sono sconfitte.
+            Storico delle sole previsioni PLAY del modello: le altre non sono contate. La percentuale conta solo prese e perse; annullate e in attesa non sono sconfitte.
             {excludedNote(stats.data.excluded_not_pre_match)
               ? ` ${excludedNote(stats.data.excluded_not_pre_match)}`
               : ''}
@@ -295,7 +295,7 @@ function HistoryBody({
       />
       <View style={styles.footer}>
         <Text style={styles.footText}>
-          Solo giocate consigliate (PLAY), ufficiali e registrate prima del calcio d&apos;inizio.
+          Solo previsioni PLAY del modello, ufficiali e registrate prima del calcio d&apos;inizio.
         </Text>
       </View>
       <FilterSheet
@@ -374,7 +374,7 @@ function Hero({
   const others = othersLine(counts);
   return (
     <View style={styles.hero} accessible accessibilityLabel={`Storico: ${formatRate(counts.win_rate)}, ${decidedLine(counts)}`}>
-      <Text style={styles.kicker}>{`${sportLabel} · solo giocate consigliate${period === 'all' ? '' : ` · ${periodLabel(period).toLowerCase()}`}`}</Text>
+      <Text style={styles.kicker}>{`${sportLabel} · solo previsioni PLAY${period === 'all' ? '' : ` · ${periodLabel(period).toLowerCase()}`}`}</Text>
       <Text style={styles.big}>{formatRate(counts.win_rate)}</Text>
       <Text style={styles.sub}>{decidedLine(counts)}</Text>
       {shares.length > 0 ? (
@@ -530,7 +530,7 @@ const makeStyles = (colors: Palette) =>
     summaryText: { flex: 1, minWidth: 0, gap: 1 },
     summaryTitle: { fontFamily: fonts.bodyBold, fontSize: fs(15), color: colors.ink },
     summaryLine: { fontFamily: fonts.body, fontSize: fs(12), color: colors.inkMuted },
-    summaryBtn: { minHeight: 40, paddingHorizontal: 12, borderRadius: radii.sm, justifyContent: 'center' },
+    summaryBtn: { minHeight: 44, paddingHorizontal: 12, borderRadius: radii.sm, justifyContent: 'center' },
     summaryBtnText: { fontFamily: fonts.bodyBold, fontSize: fs(13) },
     hero: {
       backgroundColor: colors.surfaceElevated,

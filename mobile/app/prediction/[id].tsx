@@ -136,7 +136,7 @@ function PredictionDetail() {
         ) : null}
         {tone ? (
           <Text style={styles.tone}>
-            Esito consiglio · {tone === 'hit' ? 'Preso (V)' : 'Non preso (X)'}
+            Scelta del modello · {tone === 'hit' ? 'presa' : 'non presa'}
           </Text>
         ) : null}
 
