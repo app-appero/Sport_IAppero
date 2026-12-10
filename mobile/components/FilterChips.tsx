@@ -95,14 +95,15 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderRadius: radii.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    minHeight: 38,
+    // 44: area di tocco piena anche dove hitSlop non conta (web).
+    minHeight: 44,
     justifyContent: 'center',
   },
   chipCompact: {
     marginRight: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    minHeight: 26,
+    minHeight: 44,
   },
   chipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   chipText: {

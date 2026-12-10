@@ -180,10 +180,12 @@ const makeStyles = (colors: Palette) =>
       borderWidth: 1,
       borderColor: colors.line,
       backgroundColor: colors.surfaceElevated,
-      padding: 3,
+      paddingHorizontal: 3,
+      alignItems: 'center',
     },
     segBtn: {
-      height: 36,
+      // Alta 42 (tutto il segmento meno il bordo): area di tocco piena anche sul web.
+      height: 42,
       paddingHorizontal: 10,
       borderRadius: radii.pill,
       flexDirection: 'row',

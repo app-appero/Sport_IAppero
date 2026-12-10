@@ -162,7 +162,7 @@ function TennisCard({ item, index = 0, onPress, preferredMarket, selectedDate, l
             </Text>
           </View>
           <View style={styles.capRow}>
-            <Text style={styles.cap}>Vincitore</Text>
+            <Text style={styles.cap}>Vincente</Text>
             <DecisionTag code={winnerPred ? decisionCode(winnerPred.decision?.code) : null} />
           </View>
         </View>

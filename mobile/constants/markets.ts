@@ -10,6 +10,12 @@ export const FOOTBALL_MARKETS: MarketOption[] = [
   { label: 'Cartellini', value: 'cards_line' },
   { label: 'O/U 1,5', value: 'under_over_1_5' },
   { label: 'O/U 3,5', value: 'under_over_3_5' },
+  { label: 'Draw No Bet', value: 'dnb' },
+  { label: 'Multigol', value: 'multigol' },
+  { label: 'Handicap casa -1', value: 'handicap_home_1' },
+  { label: 'Handicap trasf. -1', value: 'handicap_away_1' },
+  { label: '1X2 + O/U 2,5', value: 'combo_1x2_ou_2_5' },
+  { label: 'Gol/No Gol + O/U 2,5', value: 'combo_gg_ou_2_5' },
 ];
 
 const FAMILY_FILTERS = new Set([

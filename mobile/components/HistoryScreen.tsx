@@ -104,7 +104,7 @@ function HistoryBody({
   const marketName = market ? marketOptions.find((o) => o.value === market)?.label : undefined;
   const summaryTitle = [sportLabel, periodLabel(period), marketName].filter(Boolean).join(' · ');
   const summaryLine = stats.data
-    ? `${stats.data.totals.decided} giocate decise${stats.data.totals.pending > 0 ? ` · ${stats.data.totals.pending} in attesa` : ''}`
+    ? `${stats.data.totals.decided} previsioni decise${stats.data.totals.pending > 0 ? ` · ${stats.data.totals.pending} in attesa` : ''}`
     : stats.isLoading
       ? 'Caricamento…'
       : 'Storico';
@@ -187,7 +187,7 @@ function HistoryBody({
             <>
               <Text style={styles.section}>Per campionato</Text>
               <Text style={styles.note}>
-                Squadre e giocatori coinvolti nelle giocate, dal più preso. Ogni giocata conta per entrambe le parti della partita; sotto, i tipi di evento per percentuale.
+                Squadre e giocatori coinvolti nelle previsioni, dal più preso. Ogni previsione conta per entrambe le parti della partita; sotto, i tipi di evento per percentuale.
               </Text>
               <FilterChips
                 options={breakdown.data.competitions.map((c) => ({ label: c.competition, value: c.competition }))}
@@ -330,11 +330,11 @@ function HistoryBody({
               selected: market === o.value,
               onPress: () => setMarket(o.value),
             })),
-            note: 'I numeri sono le giocate registrate nel periodo scelto; a zero l’opzione è spenta.',
+            note: 'I numeri sono le previsioni registrate nel periodo scelto; a zero l’opzione è spenta.',
           },
         ]}
         resultCount={stats.data?.totals.total ?? 0}
-        unit={{ one: 'giocata', many: 'giocate' }}
+        unit={{ one: 'previsione', many: 'previsioni' }}
         applyLabel={stats.data ? undefined : 'Mostra lo storico'}
         onReset={
           activeCount > 0
