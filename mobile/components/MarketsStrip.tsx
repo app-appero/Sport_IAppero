@@ -202,10 +202,19 @@ function RingItem({ pred, bg, familySize = 1 }: { pred: UnifiedPrediction; bg: s
             </Text>
           </View>
         ) : null}
+        {familySize > 1 ? (
+          /* «+N» sull'anello, non nell'etichetta: così il nome della famiglia non viene tagliato. */
+          <View
+            style={[styles.more, { backgroundColor: bg, borderColor: colors.line }]}
+            accessibilityLabel={`altre ${familySize - 1} linee nel dettaglio`}
+          >
+            <Text style={styles.moreText} maxFontSizeMultiplier={1.1}>{`+${familySize - 1}`}</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={styles.market} numberOfLines={1}>
         {familySize > 1
-          ? `${familyLabel(marketFamily(pred.prediction.type)) ?? predictionTitle(pred.prediction)} +${familySize - 1}`
+          ? familyLabel(marketFamily(pred.prediction.type)) ?? predictionTitle(pred.prediction)
           : predictionTitle(pred.prediction)}
       </Text>
       <View style={styles.pickRow}>
@@ -248,6 +257,18 @@ const makeStyles = (colors: Palette) =>
       paddingVertical: 1,
     },
     decisionText: { fontFamily: fonts.bodyBold, fontSize: fs(8.5), letterSpacing: 0.4 },
+    more: {
+      position: 'absolute',
+      right: -4,
+      bottom: -2,
+      minWidth: 24,
+      paddingHorizontal: 4,
+      paddingVertical: 1,
+      borderRadius: 999,
+      borderWidth: 1,
+      alignItems: 'center',
+    },
+    moreText: { fontFamily: fonts.bodyBold, fontSize: fs(11), color: colors.ink },
     market: { fontFamily: fonts.body, fontSize: fs(10), color: colors.inkMuted, textAlign: 'center' },
     pickRow: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
     pick: {

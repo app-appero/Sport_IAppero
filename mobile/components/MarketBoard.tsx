@@ -303,11 +303,11 @@ function ComboGrid({ matrix }: { matrix: NonNullable<ReturnType<typeof comboMatr
               accessible
               accessibilityLabel={`${r.label} e ${matrix.cols[i]}, ${pctLabel(c.value)}${c.picked ? ', scelta del modello' : ''}`}
             >
-              {/* Solo lo sfondo sfuma con la probabilità: il testo resta a pieno contrasto. */}
+              {/* Barra proporzionale alla probabilità: il testo resta a pieno contrasto. */}
               <View
                 style={[
                   styles.comboFill,
-                  { backgroundColor: colors.accent, opacity: 0.04 + 0.5 * (matrix.max > 0 ? c.value / matrix.max : 0) },
+                  { backgroundColor: colors.accent, width: `${Math.round(100 * (matrix.max > 0 ? c.value / matrix.max : 0))}%` },
                 ]}
               />
               <Text style={[styles.comboPct, c.picked && { color: colors.accentText }]}>{pctLabel(c.value)}</Text>
@@ -546,7 +546,8 @@ const makeStyles = (colors: Palette) =>
       overflow: 'hidden',
       backgroundColor: colors.track,
     },
-    comboFill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+    // Barra in fondo alla cella, lunga quanto la probabilità rispetto alla più alta: si legge a colpo d'occhio.
+    comboFill: { position: 'absolute', left: 0, bottom: 0, height: 4 },
     comboPct: { fontFamily: fonts.bodyBold, fontSize: fs(15), color: colors.ink },
     mgBar: {
       height: 32,
