@@ -13,7 +13,7 @@ import { useSportPalette, useThemedStyles } from '@/components/SportTheme';
 import { predictionTitle } from '@/constants/markets';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import type { FeedItem, UnifiedPrediction } from '@/types/api';
-import { topMarkets, marketFamily } from '@/utils/cardMarkets';
+import { familyCounts, marketFamily, topMarkets } from '@/utils/cardMarkets';
 import { cardTally, type TallyTone } from '@/utils/cardTally';
 import { formatEventTime, todayKey } from '@/utils/dates';
 import { isEventDone } from '@/utils/dayOrder';
@@ -47,10 +47,12 @@ function FootballCard({ item, index = 0, onPress, preferredMarket, selectedDate,
   const styles = useThemedStyles(makeStyles);
   // Every market of the match, strongest first, scrolling on one row. Risultato esatto e multigol
   // hanno la loro riga in fondo (CardBoards), non un anello.
-  const picks = topMarkets(item.predictions.filter((p) => !CARD_BOARD_MARKETS.has(p.prediction.type)), {
+  const stripPreds = item.predictions.filter((p) => !CARD_BOARD_MARKETS.has(p.prediction.type));
+  // Un anello per famiglia (il più forte), con «+N» per le altre linee: il dettaglio le mostra tutte.
+  const picks = topMarkets(stripPreds, {
     preferredMarket,
     limit: 99,
-    byFamily: false,
+    byFamily: true,
     byDecision: true,
   });
   if (picks.length === 0) return null;
@@ -78,7 +80,16 @@ function FootballCard({ item, index = 0, onPress, preferredMarket, selectedDate,
           {statusText ? <Text style={styles.muted}>{statusText}</Text> : null}
         </>
       }
-      strip={<MarketsStrip picks={picks} cardTone={tone} locked={locked} onLockedPress={onPress} />}
+      strip={
+        <MarketsStrip
+          picks={picks}
+          cardTone={tone}
+          locked={locked}
+          onLockedPress={onPress}
+          familySizes={familyCounts(stripPreds)}
+          total={stripPreds.length}
+        />
+      }
       after={
         /* Without the players block (competition without the market) keep the tap hint. */
         <>
@@ -97,12 +108,14 @@ function TennisCard({ item, index = 0, onPress, preferredMarket, selectedDate, l
     (p) => p.prediction.type === 'match_winner' || p.prediction.type === 'h2h',
   );
   const winner = winnerPred ? resolveTennisWinner(winnerPred, item.event.participants) : null;
+  const excluded = winner && winnerPred ? [marketFamily(winnerPred.prediction.type)] : [];
+  const stripPreds = item.predictions.filter((p) => !excluded.includes(marketFamily(p.prediction.type)));
   const picks = topMarkets(item.predictions, {
     preferredMarket,
     limit: 99,
-    byFamily: false,
+    byFamily: true,
     byDecision: true,
-    exclude: winner && winnerPred ? [marketFamily(winnerPred.prediction.type)] : [],
+    exclude: excluded,
   });
   if (!winner && picks.length === 0) return null;
 
@@ -175,7 +188,18 @@ function TennisCard({ item, index = 0, onPress, preferredMarket, selectedDate, l
       ) : null}
         </>
       }
-      strip={picks.length ? <MarketsStrip picks={picks} cardTone={tone} locked={locked} onLockedPress={onPress} /> : null}
+      strip={
+        picks.length ? (
+          <MarketsStrip
+            picks={picks}
+            cardTone={tone}
+            locked={locked}
+            onLockedPress={onPress}
+            familySizes={familyCounts(stripPreds)}
+            total={stripPreds.length}
+          />
+        ) : null
+      }
       after={<MoreLine item={item} onPress={onPress} />}
     />
   );

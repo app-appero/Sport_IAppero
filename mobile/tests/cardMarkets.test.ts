@@ -14,6 +14,12 @@ function pred(type: string, confidence: number | null, name = 'x') {
 test('marketFamily groups cards lines together', () => {
   assert.equal(marketFamily('cards_line_4_5'), 'cards_line');
   assert.equal(marketFamily('h2h'), 'h2h');
+  assert.equal(marketFamily('under_over_2_5'), 'under_over');
+  assert.equal(marketFamily('team_goals_away_1_5'), 'team_goals_away');
+  assert.equal(marketFamily('corners_handicap_home_m2_5'), 'corners_handicap');
+  assert.equal(marketFamily('handicap_away_1'), 'handicap_goals');
+  assert.equal(marketFamily('total_games'), 'games');
+  assert.equal(marketFamily('handicap_games'), 'handicap_games');
 });
 
 test('topMarkets keeps the best per family, strongest first, max 3', () => {

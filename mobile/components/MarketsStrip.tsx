@@ -16,6 +16,7 @@ import { OutcomeDot } from '@/components/OutcomeDot';
 import { ProbabilityRing } from '@/components/ProbabilityRing';
 import { useSportPalette, useThemedStyles } from '@/components/SportTheme';
 import { predictionTitle } from '@/constants/markets';
+import { familyLabel, marketFamily } from '@/utils/cardMarkets';
 import { GUEST_FREE_MARKETS } from '@/utils/access';
 import { fonts, radii, spacing, type Palette, fs } from '@/constants/theme';
 import type { UnifiedPrediction } from '@/types/api';
@@ -37,6 +38,10 @@ type Props = {
   /** Guest view: the first markets are shown, the rest are placeholders and nothing scrolls. */
   locked?: boolean;
   onLockedPress?: () => void;
+  /** Previsioni per famiglia: l'anello che rappresenta una famiglia mostra «+N» per le altre linee. */
+  familySizes?: Map<string, number>;
+  /** Tutte le previsioni della partita (per «Mercati · N»), anche quelle raccolte in un anello. */
+  total?: number;
 };
 
 /**
@@ -44,7 +49,7 @@ type Props = {
  * "Mercati · N" + "scorri ›" above, a fade on the right edge while there is more, a thin
  * position bar below. With three markets or fewer there is nothing to scroll.
  */
-export function MarketsStrip({ picks, cardTone, locked = false, onLockedPress }: Props) {
+export function MarketsStrip({ picks, cardTone, locked = false, onLockedPress, familySizes, total }: Props) {
   const styles = useThemedStyles(makeStyles);
   const colors = useSportPalette();
   const [viewW, setViewW] = useState(0);
@@ -68,7 +73,7 @@ export function MarketsStrip({ picks, cardTone, locked = false, onLockedPress }:
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
-        <Text style={styles.cap}>Mercati · {picks.length}</Text>
+        <Text style={styles.cap}>Mercati · {total ?? picks.length}</Text>
         {scrollable ? <Text style={styles.hint}>scorri ›</Text> : null}
       </View>
 
@@ -85,7 +90,7 @@ export function MarketsStrip({ picks, cardTone, locked = false, onLockedPress }:
           accessibilityLabel={`Tutti i mercati, ${picks.length}`}
         >
           {picks.map((pred) => (
-            <RingItem key={pred.id} pred={pred} bg={bg} />
+            <RingItem key={pred.id} pred={pred} bg={bg} familySize={familySizes?.get(marketFamily(pred.prediction.type))} />
           ))}
         </ScrollView>
         {scrollable && !atEnd ? (
@@ -158,7 +163,7 @@ function LockedStrip({
   );
 }
 
-function RingItem({ pred, bg }: { pred: UnifiedPrediction; bg: string }) {
+function RingItem({ pred, bg, familySize = 1 }: { pred: UnifiedPrediction; bg: string; familySize?: number }) {
   const styles = useThemedStyles(makeStyles);
   const colors = useSportPalette();
   const tone = outcomeTone(pred);
@@ -199,7 +204,9 @@ function RingItem({ pred, bg }: { pred: UnifiedPrediction; bg: string }) {
         ) : null}
       </View>
       <Text style={styles.market} numberOfLines={1}>
-        {predictionTitle(pred.prediction)}
+        {familySize > 1
+          ? `${familyLabel(marketFamily(pred.prediction.type)) ?? predictionTitle(pred.prediction)} +${familySize - 1}`
+          : predictionTitle(pred.prediction)}
       </Text>
       <View style={styles.pickRow}>
         <Text style={styles.pick} numberOfLines={1}>

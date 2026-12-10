@@ -11,8 +11,10 @@ import { selectionLabel } from '@/utils/selectionLabel';
 import { displayOutcomes } from '@/utils/probability';
 import { h2hDoubleChancePick } from '@/utils/modelPick';
 import {
+  comboMatrix,
   deriveFromThreeWay,
   exactGrid,
+  handicapParts,
   goalScaleMax,
   multigolBands,
   pctLabel,
@@ -37,6 +39,8 @@ export function MarketBoard({ item, date }: Props) {
   const outcomes = displayOutcomes(item);
   const overlapping = type === 'multigol';
   const derived = type === 'h2h' ? threeWayDerived(item) : null;
+  const hcp = type === 'handicap_home_1' || type === 'handicap_away_1' ? handicapParts(item) : null;
+  const combo = type.startsWith('combo_') ? comboMatrix(item) : null;
 
   const openDetail = () => {
     router.push({
@@ -72,6 +76,10 @@ export function MarketBoard({ item, date }: Props) {
         <ExactScores item={item} recommendedKey={recommendedKey} />
       ) : type === 'multigol' ? (
         <MultigolScale item={item} recommendedKey={recommendedKey} />
+      ) : hcp ? (
+        <HandicapBar parts={hcp} />
+      ) : combo ? (
+        <ComboGrid matrix={combo} />
       ) : (
         <View style={styles.outcomes}>
         {outcomes.map((prob) => {
@@ -223,6 +231,90 @@ function ExactScores({ item, recommendedKey }: { item: UnifiedPrediction; recomm
           <Text style={styles.exactPct}>{pctLabel(other.value, 1)}</Text>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Handicap -1: una barra in tre parti (vince di 2+, vince di 1, non vince). Con la linea -1 la
+ * prima parte supera la linea, la seconda è il pari, la terza no.
+ */
+function HandicapBar({ parts }: { parts: NonNullable<ReturnType<typeof handicapParts>> }) {
+  const styles = useThemedStyles(makeStyles);
+  const colors = useSportPalette();
+  const shades = [colors.accent, colors.accentSoft, colors.track];
+  return (
+    <View style={styles.outcomes}>
+      <View style={styles.hcpBar} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {parts.map((p, i) => (
+          <View
+            key={p.key}
+            style={[
+              styles.hcpSeg,
+              { flex: Math.max(p.value, 0.001), backgroundColor: shades[i] },
+              p.picked && { borderColor: colors.ink, borderWidth: 2 },
+            ]}
+          />
+        ))}
+      </View>
+      <View style={styles.hcpLegend}>
+        {parts.map((p, i) => (
+          <View
+            key={p.key}
+            style={styles.hcpItem}
+            accessible
+            accessibilityLabel={`${p.label}, ${pctLabel(p.value)}${p.picked ? ', scelta del modello' : ''}`}
+          >
+            <View style={[styles.hcpSwatch, { backgroundColor: shades[i], borderColor: colors.line }]} />
+            <Text style={[styles.hcpText, p.picked && { color: colors.accentText }]} numberOfLines={1}>
+              {p.label}
+            </Text>
+            <Text style={[styles.hcpPct, p.picked && { color: colors.accentText }]}>{pctLabel(p.value)}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.hint}>Con la linea -1: vittoria di 2+ gol supera la linea, di 1 gol è pari, il resto no.</Text>
+    </View>
+  );
+}
+
+/** Combo: matrice esito × Over/Under, l'intensità segue la probabilità, bordo sulla scelta del modello. */
+function ComboGrid({ matrix }: { matrix: NonNullable<ReturnType<typeof comboMatrix>> }) {
+  const styles = useThemedStyles(makeStyles);
+  const colors = useSportPalette();
+  return (
+    <View style={styles.outcomes}>
+      <View style={styles.comboRow} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View style={styles.comboHead} />
+        {matrix.cols.map((c) => (
+          <Text key={c} style={styles.comboCol}>{c}</Text>
+        ))}
+      </View>
+      {matrix.rows.map((r) => (
+        <View key={r.label} style={styles.comboRow}>
+          <Text style={styles.comboHead}>{r.label}</Text>
+          {r.cells.map((c, i) => (
+            <View
+              key={c.key}
+              style={[
+                styles.comboCell,
+                c.picked && { borderColor: colors.accent, borderWidth: 2 },
+              ]}
+              accessible
+              accessibilityLabel={`${r.label} e ${matrix.cols[i]}, ${pctLabel(c.value)}${c.picked ? ', scelta del modello' : ''}`}
+            >
+              {/* Solo lo sfondo sfuma con la probabilità: il testo resta a pieno contrasto. */}
+              <View
+                style={[
+                  styles.comboFill,
+                  { backgroundColor: colors.accent, opacity: 0.04 + 0.5 * (matrix.max > 0 ? c.value / matrix.max : 0) },
+                ]}
+              />
+              <Text style={[styles.comboPct, c.picked && { color: colors.accentText }]}>{pctLabel(c.value)}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -435,6 +527,27 @@ const makeStyles = (colors: Palette) =>
     mgLabel: { width: 40, fontFamily: fonts.bodyBold, fontSize: fs(14), color: colors.ink },
     mgTrack: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
     mgTick: { flex: 1, textAlign: 'center', fontFamily: fonts.body, fontSize: fs(11), color: colors.inkMuted },
+    hcpBar: { flexDirection: 'row', height: 18, borderRadius: radii.sm, overflow: 'hidden', gap: 2 },
+    hcpSeg: { height: '100%' },
+    hcpLegend: { gap: 6 },
+    hcpItem: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
+    hcpSwatch: { width: 12, height: 12, borderRadius: 3, borderWidth: 1 },
+    hcpText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: fs(14), color: colors.ink },
+    hcpPct: { fontFamily: fonts.bodyBold, fontSize: fs(14), color: colors.ink },
+    comboRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    comboHead: { width: 56, fontFamily: fonts.bodyBold, fontSize: fs(14), color: colors.ink },
+    comboCol: { flex: 1, textAlign: 'center', fontFamily: fonts.bodyMedium, fontSize: fs(12), color: colors.inkMuted },
+    comboCell: {
+      flex: 1,
+      minHeight: 44,
+      borderRadius: radii.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      backgroundColor: colors.track,
+    },
+    comboFill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+    comboPct: { fontFamily: fonts.bodyBold, fontSize: fs(15), color: colors.ink },
     mgBar: {
       height: 32,
       borderRadius: radii.sm,

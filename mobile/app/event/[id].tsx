@@ -19,7 +19,7 @@ import {
   predictionMatchesDecision,
   type DecisionFilter,
 } from '@/utils/decisionFilter';
-import { compareMarkets, groupsFromTypes, marketGroup } from '@/utils/marketGroups';
+import { compareMarkets, detailSection, detailSectionsFor } from '@/utils/marketGroups';
 import { formatEventTime } from '@/utils/dates';
 import { blocksFor } from '@/utils/marketDisplay';
 import { eventStatusLabel } from '@/utils/eventStatus';
@@ -114,12 +114,9 @@ function EventDetail() {
     ? eventStatusLabel(event, { selectedDate })
     : null;
   // Sezioni con il numero di mercati: quelle a zero (per la scelta del modello attiva) non compaiono.
-  const sections: { label: string; value: string }[] = groupsFromTypes(
+  const sections: { label: string; value: string }[] = detailSectionsFor(
     items.map((item) => item.prediction.type),
-  ).map((group) => ({
-    label: `${group.label} · ${items.filter((item) => marketGroup(item.prediction.type).id === group.id).length}`,
-    value: group.id,
-  }));
+  ).map((s) => ({ label: `${s.label} · ${s.count}`, value: s.id }));
   // Nessun mercato arrivato: la prima sezione resta «Mercati» e lo dice, invece di aprire
   // in silenzio Marcatori/Ammoniti come se i mercati non esistessero.
   const noMarkets = allItems.length === 0;
@@ -133,7 +130,7 @@ function EventDetail() {
   const showingPlayers = active === PLAYERS || active === BOOKINGS;
   const visibleMarkets =
     active && !showingPlayers
-      ? items.filter((item) => marketGroup(item.prediction.type).id === active)
+      ? items.filter((item) => detailSection(item.prediction.type).id === active)
       : [];
   const activeLabel = sections.find((option) => option.value === active)?.label?.replace(/ · \d+$/, '');
 

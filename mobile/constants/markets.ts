@@ -12,13 +12,26 @@ export const FOOTBALL_MARKETS: MarketOption[] = [
   { label: 'O/U 3,5', value: 'under_over_3_5' },
 ];
 
+const FAMILY_FILTERS = new Set([
+  'cards_line',
+  'under_over',
+  'team_goals',
+  'corners_line',
+  'corners_team',
+  'corners_handicap',
+  'combo',
+]);
+
 export function predictionMatchesMarket(
   predictionType: string,
   market: string | undefined,
 ): boolean {
   if (!market) return true;
   if (predictionType === market) return true;
-  if (market === 'cards_line' && predictionType.startsWith('cards_line_')) return true;
+  // Famiglie a più linee: il valore del filtro è il prefisso comune (cards_line_4_5, team_goals_home_1_5…).
+  if (FAMILY_FILTERS.has(market) && predictionType.startsWith(`${market}_`)) return true;
+  // Handicap -1 del calcio (casa o trasferta), non l'handicap game del tennis.
+  if (market === 'handicap' && /^handicap_(home|away)_/.test(predictionType)) return true;
   return false;
 }
 

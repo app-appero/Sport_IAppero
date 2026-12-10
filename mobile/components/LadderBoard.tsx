@@ -3,20 +3,20 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { OutcomeDot } from '@/components/OutcomeDot';
 import { useSportPalette, useThemedStyles } from '@/components/SportTheme';
-import { marketLabel } from '@/constants/markets';
 import { fonts, fs, radii, spacing, type Palette } from '@/constants/theme';
 import type { UnifiedPrediction } from '@/types/api';
-import { ladderRows, pctLabel } from '@/utils/marketDisplay';
+import { isTwoSidedLadder, ladderRows, ladderTitle, pctLabel } from '@/utils/marketDisplay';
 import { outcomeTone } from '@/utils/outcome';
 
 type Props = {
+  /** Chiave della scala (ladderKey): under_over, corners_line, games, handicap_games… */
   type: string;
   items: UnifiedPrediction[];
   date?: string;
 };
 
 /**
- * Un mercato tennis con più linee (handicap game, Over/Under game) in una sola card: una riga
+ * Un mercato con più linee (O/U gol, gol squadra, corner, cartellini, handicap, game) in una sola card: una riga
  * sottile per linea, barra della probabilità del lato sinistro e tacca al 50%. Solo probabilità:
  * questi mercati non hanno quote. Ogni riga apre il dettaglio di quella linea.
  */
@@ -28,7 +28,8 @@ export function LadderBoard({ type, items, date }: Props) {
   if (rows.length === 0) return null;
   const left = rows[0].leftLabel;
   const right = rows[0].rightLabel;
-  const title = marketLabel(type);
+  const parts = items[0]?.event.participants ?? [];
+  const title = ladderTitle(type, { home: parts[0]?.name, away: parts[1]?.name });
 
   return (
     <View style={styles.card}>
@@ -80,7 +81,7 @@ export function LadderBoard({ type, items, date }: Props) {
         );
       })}
       <Text style={styles.hint}>
-        {type === 'handicap_games'
+        {isTwoSidedLadder(type)
           ? `La barra è la probabilità di ${left} con la linea indicata; ${right} ha la linea opposta.`
           : 'La barra è la probabilità dell’Under; in colore il lato scelto dal modello.'}{' '}
         Tocca una linea per il dettaglio.

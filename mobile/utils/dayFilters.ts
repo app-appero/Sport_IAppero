@@ -32,6 +32,8 @@ const FOOTBALL_GROUPS: MarketGroup[] = [
     markets: [
       { label: '1X2', value: 'h2h' },
       { label: 'Doppia chance', value: 'dc' },
+      { label: 'Draw No Bet', value: 'dnb' },
+      { label: 'Handicap -1', value: 'handicap' },
     ],
   },
   {
@@ -42,6 +44,19 @@ const FOOTBALL_GROUPS: MarketGroup[] = [
       { label: 'Over/Under 2,5', value: 'under_over_2_5' },
       { label: 'Over/Under 3,5', value: 'under_over_3_5' },
       { label: 'Gol/No Gol', value: 'goal_no_goal' },
+      { label: 'Gol squadra', value: 'team_goals' },
+      { label: 'Multigol', value: 'multigol' },
+      { label: 'Risultato esatto', value: 'risultato_esatto' },
+      { label: 'Combo', value: 'combo' },
+    ],
+  },
+  {
+    id: 'corner',
+    label: 'Corner',
+    markets: [
+      { label: 'Corner totali', value: 'corners_line' },
+      { label: 'Corner squadra', value: 'corners_team' },
+      { label: 'Handicap corner', value: 'corners_handicap' },
     ],
   },
   { id: 'cartellini', label: 'Cartellini', markets: [{ label: 'Cartellini', value: 'cards_line' }] },
@@ -80,6 +95,13 @@ const SHORT_LABEL: Record<string, string> = {
   total_games: 'Tot. game',
   first_set_winner: 'Primo set',
   number_of_sets: 'N. set',
+  team_goals: 'Gol squadra',
+  risultato_esatto: 'Esatto',
+  combo: 'Combo',
+  handicap: 'Hcp -1',
+  corners_line: 'Corner tot.',
+  corners_team: 'Corner sq.',
+  corners_handicap: 'Hcp corner',
 };
 
 export function marketGroupsForSport(sport: string): MarketGroup[] {

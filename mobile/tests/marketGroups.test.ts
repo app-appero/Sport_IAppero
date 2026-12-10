@@ -68,3 +68,16 @@ test('corner squadra e handicap corner: gruppi propri, casa prima della trasfert
     'corners', 'corners_team', 'corners_handicap',
   ]);
 });
+
+test('sezioni del dettaglio: famiglie come nelle tavole, con i conteggi', async () => {
+  const { detailSection, detailSectionsFor } = await import('../utils/marketGroups.ts');
+  assert.equal(detailSection('handicap_away_1').id, 'esito');
+  assert.equal(detailSection('team_goals_home_1_5').id, 'gol');
+  assert.equal(detailSection('combo_gg_ou_2_5').id, 'esatto');
+  assert.equal(detailSection('corners_handicap_home_m2_5').id, 'corner');
+  assert.equal(detailSection('handicap_games').id, 'game');
+  assert.deepEqual(
+    detailSectionsFor(['cards_line_4_5', 'h2h', 'corners_line_9_5', 'dnb', 'multigol']).map((s) => `${s.label}·${s.count}`),
+    ['Esito·2', 'Gol·1', 'Corner·1', 'Cartellini·1'],
+  );
+});

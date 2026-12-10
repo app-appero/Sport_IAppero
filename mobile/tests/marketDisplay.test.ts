@@ -111,3 +111,47 @@ test('card: multigol con la fascia scelta dal modello', () => {
   assert.equal(m.band.key, '1-3');
   assert.equal(m.max, 6);
 });
+
+test('scale calcio: O/U gol, corner e handicap corner diventano un blocco per famiglia', async () => {
+  const { ladderKey, ladderTitle } = await import('../utils/marketDisplay.ts');
+  assert.equal(ladderKey('under_over_2_5'), 'under_over');
+  assert.equal(ladderKey('team_goals_away_1_5'), 'team_goals_away');
+  assert.equal(ladderKey('corners_handicap_home_m2_5'), 'corners_handicap_home');
+  assert.equal(ladderKey('total_games'), 'games');
+  assert.equal(ladderKey('combo_1x2_ou_2_5'), null);
+  assert.equal(ladderKey('handicap_home_1'), null);
+  assert.equal(ladderTitle('team_goals_home', { home: 'Inter' }), 'Gol Inter');
+  const items = [
+    pred('under_over_2_5', 'over', [['over', 'Over 2.5', 0.46], ['under', 'Under 2.5', 0.54]]),
+    pred('under_over_1_5', 'over', [['over', 'Over 1.5', 0.71], ['under', 'Under 1.5', 0.29]]),
+    pred('corners_handicap_home_p0_5', 'home', [['home', 'Inter +0,5', 0.71], ['away', 'Napoli -0,5', 0.29]]),
+    pred('corners_handicap_home_m2_5', 'away', [['home', 'Inter -2,5', 0.34], ['away', 'Napoli +2,5', 0.66]]),
+  ];
+  const blocks = blocksFor(items);
+  assert.deepEqual(blocks.map((b) => (b.kind === 'ladder' ? b.type : 'single')), ['under_over', 'corners_handicap_home']);
+  assert.deepEqual(ladderRows(items.slice(0, 2)).map((r) => r.line), ['1,5', '2,5']);
+  const hcp = ladderRows(items.slice(2));
+  assert.deepEqual(hcp.map((r) => r.line), ['-2,5', '+0,5']);
+  assert.equal(hcp[0].leftLabel, 'Inter');
+  assert.equal(hcp[0].pick, 'right');
+});
+
+test('handicap -1 in tre parti e combo come matrice', async () => {
+  const { handicapParts, comboMatrix } = await import('../utils/marketDisplay.ts');
+  const h = handicapParts(
+    pred('handicap_away_1', 'not_away', [['away_2plus', 'Napoli vince con 2+', 0.2], ['away_1', 'Napoli vince di 1', 0.18], ['not_away', 'Napoli non vince', 0.62]]),
+  )!;
+  assert.deepEqual(h.map((p) => p.label), ['Vince di 2+', 'Vince di 1', 'Non vince']);
+  assert.equal(h[2].picked, true);
+  const c = comboMatrix(
+    pred('combo_1x2_ou_2_5', '1_over', [
+      ['1_over', '1 + Over 2,5', 0.26], ['1_under', '1 + Under 2,5', 0.21],
+      ['x_over', 'X + Over 2,5', 0.06], ['x_under', 'X + Under 2,5', 0.2],
+      ['2_over', '2 + Over 2,5', 0.14], ['2_under', '2 + Under 2,5', 0.13],
+    ]),
+  )!;
+  assert.deepEqual(c.rows.map((r) => r.label), ['1', 'X', '2']);
+  assert.deepEqual(c.cols, ['Over 2,5', 'Under 2,5']);
+  assert.equal(c.rows[0].cells[0].picked, true);
+  assert.equal(c.max, 0.26);
+});

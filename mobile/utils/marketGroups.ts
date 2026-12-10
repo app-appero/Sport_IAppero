@@ -58,7 +58,8 @@ export function compareMarketTypes(a: string, b: string): number {
   const gb = marketGroup(b);
   if (ga.order !== gb.order) return ga.order - gb.order;
   // Gol e corner squadra: prima tutte le linee della casa, poi quelle della trasferta.
-  const away = (type: string) => (type.startsWith('team_goals_away_') || type.startsWith('corners_team_away_') ? 1 : 0);
+  const away = (type: string) =>
+    type.startsWith('team_goals_away_') || type.startsWith('corners_team_away_') || type === 'handicap_away_1' ? 1 : 0;
   const sa = away(a);
   const sb = away(b);
   if (sa !== sb) return sa - sb;
@@ -86,4 +87,57 @@ export function groupsFromTypes(types: string[]): MarketGroup[] {
     if (!byId.has(group.id)) byId.set(group.id, group);
   }
   return [...byId.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+}
+
+/** Sezione del dettaglio partita: le famiglie di mercati raccolte come nelle tavole del Canvas. */
+export type DetailSection = { id: string; label: string; order: number };
+
+const DETAIL_SECTIONS: { id: string; label: string; order: number; match: (type: string) => boolean }[] = [
+  {
+    id: 'esito',
+    label: 'Esito',
+    order: 10,
+    match: (t) => t === 'h2h' || t === 'dc' || t === 'dnb' || /^handicap_(home|away)_/.test(t),
+  },
+  {
+    id: 'gol',
+    label: 'Gol',
+    order: 20,
+    match: (t) =>
+      t.startsWith('under_over_') || t === 'goal_no_goal' || t.startsWith('team_goals_') || t === 'multigol',
+  },
+  {
+    id: 'esatto',
+    label: 'Esatto e combo',
+    order: 30,
+    match: (t) => t === 'risultato_esatto' || t.startsWith('combo_'),
+  },
+  { id: 'corner', label: 'Corner', order: 40, match: (t) => t.startsWith('corners_') },
+  { id: 'cartellini', label: 'Cartellini', order: 50, match: (t) => t.startsWith('cards_line') },
+  { id: 'vincente', label: 'Vincente', order: 10, match: (t) => t === 'match_winner' || t === 'first_set_winner' },
+  { id: 'set', label: 'Set', order: 20, match: (t) => t === 'number_of_sets' },
+  {
+    id: 'game',
+    label: 'Game',
+    order: 30,
+    match: (t) => t === 'total_games' || t === 'over_under_games' || t === 'handicap_games',
+  },
+];
+
+export function detailSection(type: string): DetailSection {
+  const found = DETAIL_SECTIONS.find((s) => s.match(type));
+  if (found) return { id: found.id, label: found.label, order: found.order };
+  return { id: 'altri', label: 'Altri', order: 90 };
+}
+
+/** Sezioni che hanno almeno un mercato, in ordine, con quanti mercati contengono. */
+export function detailSectionsFor(types: string[]): (DetailSection & { count: number })[] {
+  const byId = new Map<string, DetailSection & { count: number }>();
+  for (const type of types) {
+    const s = detailSection(type);
+    const cur = byId.get(s.id);
+    if (cur) cur.count += 1;
+    else byId.set(s.id, { ...s, count: 1 });
+  }
+  return [...byId.values()].sort((a, b) => a.order - b.order);
 }

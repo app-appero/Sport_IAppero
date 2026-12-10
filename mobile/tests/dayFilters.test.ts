@@ -47,7 +47,7 @@ const day: FeedItem[] = [
 const base: DayFilters = { phase: 'all', decision: 'all' };
 
 test('gruppi di mercati: calcio e tennis, ogni mercato in un solo gruppo', () => {
-  assert.deepEqual(marketGroupsForSport('football').map((g) => g.label), ['Esito', 'Gol', 'Cartellini']);
+  assert.deepEqual(marketGroupsForSport('football').map((g) => g.label), ['Esito', 'Gol', 'Corner', 'Cartellini']);
   assert.deepEqual(marketGroupsForSport('tennis').map((g) => g.label), ['Vincente', 'Set', 'Game']);
   assert.equal(groupForSelection('tennis', 'handicap_games')?.id, 'game');
   assert.equal(groupForSelection('football', 'group:gol')?.id, 'gol');
@@ -57,6 +57,11 @@ test('un gruppo intero tiene ogni suo mercato, cartellini compresi', () => {
   assert.equal(predictionMatchesSelection('football', 'under_over_3_5', 'group:gol'), true);
   assert.equal(predictionMatchesSelection('football', 'h2h', 'group:gol'), false);
   assert.equal(predictionMatchesSelection('football', 'cards_line_4_5', 'group:cartellini'), true);
+  assert.equal(predictionMatchesSelection('football', 'corners_handicap_home_m2_5', 'group:corner'), true);
+  assert.equal(predictionMatchesSelection('football', 'team_goals_away_1_5', 'group:gol'), true);
+  assert.equal(predictionMatchesSelection('football', 'handicap_home_1', 'group:esito'), true);
+  assert.equal(predictionMatchesSelection('football', 'handicap_games', 'group:esito'), false);
+  assert.equal(predictionMatchesSelection('football', 'corners_line_9_5', 'corners_team'), false);
 });
 
 test('etichetta del pulsante: il gruppo, o il mercato scelto in forma breve', () => {
