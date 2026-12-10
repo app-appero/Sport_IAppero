@@ -25,6 +25,9 @@ NOT_PROMOTED_MARKET_PREFIXES = ("corners",)
 LINE_FAMILIES = frozenset(
     {"cards_line", "corners_line", "corners_team", "corners_handicap", "team_goals", "under_over"}
 )
+# Nome mandato dall'app -> nomi con cui il ledger ufficiale salva lo stesso mercato (1X2 arriva come "1x2",
+# i cartellini come "cards" con la linea a parte): senza alias quei filtri restituivano zero righe.
+MARKET_ALIASES = {"h2h": ("1x2",), "1x2": ("h2h",), "cards_line": ("cards",)}
 # Mercati "colpo": marcatori, cartellini giocatore, risultato esatto. Un colpo non si puo' misurare con una
 # percentuale: restano fuori da OGNI conteggio (totali, tipologie, gruppi, breakdown, elenco) e compaiono solo,
 # se presi, in `compute_hits`.
@@ -144,10 +147,10 @@ def _base_query(
     if decision and decision != "all":
         q = q.where(PredictionRevision.decision == decision)
     if market:
+        clauses = [PredictionRevision.market.in_((market, *MARKET_ALIASES.get(market, ())))]
         if market in LINE_FAMILIES:
-            q = q.where(PredictionRevision.market.like(f"{market}\\_%", escape="\\"))
-        else:
-            q = q.where(PredictionRevision.market == market)
+            clauses.append(PredictionRevision.market.like(f"{market}\\_%", escape="\\"))
+        q = q.where(or_(*clauses))
     if model_name:
         q = q.where(PredictionRevision.model_name == model_name)
     if date_from:

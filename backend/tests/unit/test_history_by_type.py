@@ -105,6 +105,9 @@ async def test_market_filter_matches_line_families(tmp_path, monkeypatch):
             replace(base, source_ref="u-15", fixture_id="914", market="under_over_1_5", decision="PLAY"),
             replace(base, source_ref="u-45", fixture_id="915", market="under_over_4_5", decision="PLAY"),
             replace(base, source_ref="t-05", fixture_id="916", market="team_goals_home_0_5", decision="PLAY"),
+            # Come le salva il ledger ufficiale Soccer: 1X2 come "1x2", cartellini come "cards".
+            replace(base, source_ref="x-1", fixture_id="917", market="1x2", decision="PLAY"),
+            replace(base, source_ref="k-1", fixture_id="918", market="cards", decision="PLAY"),
         ])
 
         async def markets(market):
@@ -112,9 +115,10 @@ async def test_market_filter_matches_line_families(tmp_path, monkeypatch):
                 listed = await history.list_ledger(session, sport="football", market=market, decision="all")
             return sorted(i["market"] for i in listed["items"])
 
-        assert await markets("cards_line") == ["cards_line_4_5", "cards_line_5_5"]
+        assert await markets("cards_line") == ["cards", "cards_line_4_5", "cards_line_5_5"]
         assert await markets("cards_line_4_5") == ["cards_line_4_5"]
-        assert await markets("h2h") == ["h2h"]
+        assert await markets("h2h") == ["1x2", "h2h"]
+        assert await markets("1x2") == ["1x2", "h2h"]
         assert await markets("under_over") == ["under_over_1_5", "under_over_4_5"]
         assert await markets("under_over_1_5") == ["under_over_1_5"]
         assert await markets("team_goals") == ["team_goals_home_0_5"]
