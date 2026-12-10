@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     # Poll the Soccer official ledger for new publications / settlements.
     ledger_sync_enabled: bool = True
     ledger_sync_interval_seconds: int = 900
+    # "Aggiorna tutto" automatico (app/jobs/auto_refresh.py, lanciato da un cron di Railway).
+    # Ore italiane in cui parte e motori da aggiornare (football, tennis), separati da virgole.
+    auto_refresh_enabled: bool = True
+    auto_refresh_hours: str = "9,13,18"
+    auto_refresh_sports: str = "football"
 
     # Optional sign-in (Sprint 4). Needs persistence plus both values below.
     # Comma-separated OAuth client IDs accepted as the audience of Google ID tokens

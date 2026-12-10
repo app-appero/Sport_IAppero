@@ -85,6 +85,17 @@ uvicorn app.main:app --reload --port 8000
 4. **Settings → Networking → Generate Domain**, poi verifica `https://<dominio>/api/v1/health`.
 5. Nel mobile imposta `EXPO_PUBLIC_API_URL=https://<dominio>`.
 
+### Aggiornamento automatico (cron)
+
+Il tasto «Aggiorna tutto» parte anche da solo alle 9, 13 e 18 (ora italiana) grazie a un secondo
+servizio Railway dello stesso repo, di tipo cron: **Settings → Config-as-code** = `/railway.cron.json`
+(comando `python -m app.jobs.auto_refresh`, cron UTC `0 7,8,11,12,16,17 * * *`: lo script parte solo
+nelle ore italiane giuste, cambio d'ora compreso). Non serve il BFF acceso: chiama direttamente i motori.
+Variabili: le stesse del BFF per i motori e `DATABASE_URL` (riga nel registro admin), più facoltative
+`AUTO_REFRESH_HOURS` (default `9,13,18`), `AUTO_REFRESH_SPORTS` (default `football`; `football,tennis`
+come il tasto) e `AUTO_REFRESH_ENABLED=false` per spegnerlo. `python -m app.jobs.auto_refresh --now`
+lo lancia subito.
+
 
 ## Persistenza e storico (Sprint 3)
 
