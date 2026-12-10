@@ -24,6 +24,12 @@ def test_market_types_football_and_tennis():
     assert market_type("football", "goal_no_goal")[0] == "goal_no_goal"
     assert market_type("football", "under_over_2_5") == ("under_over_2_5", "Under/Over 2,5")
     assert market_type("football", "multigol")[0] == "multigol"
+    assert market_type("football", "corners_line_9_5") == ("corner", "Corner")
+    assert market_type("football", "corners_team_away_4_5")[0] == "corner_squadra"
+    assert market_type("football", "corners_handicap_home_m2_5")[0] == "handicap_corner"
+    assert market_type("football", "team_goals_home_1_5") == ("gol_squadra", "Gol squadra")
+    assert market_type("football", "handicap_away_1")[0] == "handicap"
+    assert market_type("football", "combo_gg_ou_2_5")[0] == "combo"
     assert market_type("tennis", "match_winner")[0] == "vincente"
     assert market_type("tennis", "first_set_winner")[0] == "primo_set"
     assert market_type("tennis", "over_under_games")[0] == "over_under_game"
@@ -35,9 +41,10 @@ def test_hit_markets_and_general_total():
     for m in ("risultato_esatto", "correct_score", "scorer_anytime", "player_cards_yellow",
               "player_anytime_goalscorer", "player_yellow_card"):
         assert is_hit_market(m) and not in_general_total(m)
-    for m in ("multigol", "dnb", "handicap_games", "number_of_sets"):
+    for m in ("multigol", "dnb", "handicap_games", "number_of_sets", "team_goals_home_1_5", "corners_team_away_4_5",
+              "corners_handicap_home_p0_5", "handicap_home_1", "combo_1x2_ou_2_5"):
         assert not is_hit_market(m) and not in_general_total(m)
-    for m in ("h2h", "dc", "goal_no_goal", "under_over_2_5", "match_winner", "over_under_games"):
+    for m in ("h2h", "dc", "goal_no_goal", "under_over_2_5", "match_winner", "over_under_games", "corners_line_9_5"):
         assert in_general_total(m)
 
 

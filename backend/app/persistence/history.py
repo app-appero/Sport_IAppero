@@ -17,9 +17,9 @@ from app.domain.leagues import placeholder_league_id, real_league_name, soccer_l
 # rows (NO BET, BORDERLINE) stay in the database and can be requested explicitly.
 DEFAULT_DECISION = "PLAY"
 DECISIONS = ("PLAY", "BORDERLINE", "NO BET", "all")
-# Markets the engines track but have not promoted yet: never part of the history shown to users
-# (corner: not promoted). The rows stay in the database.
-NOT_PROMOTED_MARKET_PREFIXES = ("corners",)
+# Markets the engines track but have not promoted yet: never part of the history shown to users.
+# The rows stay in the database. Empty since 2026-12-10: the corner markets are shown too.
+NOT_PROMOTED_MARKET_PREFIXES: tuple[str, ...] = ()
 # Mercati salvati una riga per linea (cards_line_4_5, under_over_2_5, ...): l'app filtra anche per famiglia
 # ("cards_line" = tutte le linee). Un mercato esatto (under_over_2_5) resta un filtro esatto.
 LINE_FAMILIES = frozenset(
@@ -40,6 +40,10 @@ HIT_MARKET_PREFIXES = (
 )
 # Mercati nuovi: contati solo nella loro tipologia, mai nel totale generale (che resta quello storico).
 NEW_MARKETS = frozenset({"dnb", "multigol", "handicap_games", "number_of_sets"})
+# Mercati nuovi del calcio con una riga per linea/squadra (fotografati dal BFF, senza quota): come NEW_MARKETS.
+NEW_MARKET_PREFIXES = (
+    "team_goals_", "corners_team_", "corners_handicap_", "handicap_home_1", "handicap_away_1", "combo_",
+)
 
 # (sport, id tipologia, etichetta). L'Under/Over del calcio e' una tipologia per linea.
 _FOOTBALL_TYPES = {
@@ -49,7 +53,18 @@ _FOOTBALL_TYPES = {
     "goal_no_goal": ("goal_no_goal", "Goal/No Goal"), "btts": ("goal_no_goal", "Goal/No Goal"),
     "multigol": ("multigol", "Multigol"),
     "cards": ("cartellini", "Cartellini"),
+    "corners": ("corner", "Corner"),
 }
+# (prefisso, tipologia) dei mercati calcio con una riga per linea/squadra.
+_FOOTBALL_PREFIX_TYPES = (
+    ("corners_line_", ("corner", "Corner")),
+    ("corners_team_", ("corner_squadra", "Corner squadra")),
+    ("corners_handicap_", ("handicap_corner", "Handicap corner")),
+    ("team_goals_", ("gol_squadra", "Gol squadra")),
+    ("handicap_home_1", ("handicap", "Handicap -1")),
+    ("handicap_away_1", ("handicap", "Handicap -1")),
+    ("combo_", ("combo", "Combo")),
+)
 _TENNIS_TYPES = {
     "match_winner": ("vincente", "Vincente"), "h2h": ("vincente", "Vincente"),
     "first_set_winner": ("primo_set", "1° set"),
@@ -78,12 +93,13 @@ def market_type(sport: str, market: str) -> tuple[str, str]:
         return f"under_over_{u.group(1)}_{u.group(2)}", f"Under/Over {u.group(1)},{u.group(2)}"
     if m.startswith("cards_line"):
         return "cartellini", "Cartellini"
-    return "altro", "Altro"
+    return next((t for prefix, t in _FOOTBALL_PREFIX_TYPES if m.startswith(prefix)), ("altro", "Altro"))
 
 
 def in_general_total(market: str | None) -> bool:
     """Il totale generale resta quello di sempre: niente mercati colpo e niente mercati nuovi."""
-    return not is_hit_market(market) and (market or "").lower() not in NEW_MARKETS
+    m = (market or "").lower()
+    return not is_hit_market(m) and m not in NEW_MARKETS and not m.startswith(NEW_MARKET_PREFIXES)
 
 
 STATUSES = ("won", "lost", "void", "pending", "not_placed", "unknown")
@@ -145,7 +161,10 @@ def _base_query(
     if sport:
         q = q.where(PredictionRevision.sport == sport)
     if decision and decision != "all":
-        q = q.where(PredictionRevision.decision == decision)
+        by_decision = PredictionRevision.decision == decision
+        # Mercati senza quota (gol squadra, corner squadra, multigol, DNB, ...): nessuna giocata da consigliare,
+        # quindi nessuna decisione. Chiesti per nome si vedono; nell'elenco generale restano solo le giocate.
+        q = q.where(or_(by_decision, PredictionRevision.decision.is_(None)) if market else by_decision)
     if market:
         clauses = [PredictionRevision.market.in_((market, *MARKET_ALIASES.get(market, ())))]
         if market in LINE_FAMILIES:

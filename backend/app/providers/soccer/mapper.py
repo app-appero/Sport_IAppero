@@ -1386,6 +1386,11 @@ def _settle_board_market(
     return _settle_goal_matrix(market, key, home, away)
 
 
+def settle_board_market(market: str, key: str, event: Event) -> bool | None:
+    """Esito di una scelta di un mercato ricavato a partita finita (None = non regolabile o rimborso)."""
+    return _settle_board_market(market, key, event, set())
+
+
 def _settle_corner_matrix(market: str, key: str, event: Event) -> bool | None:
     """Corner finali per squadra (`actual_totals.corners_home/away`); None se il dato manca."""
     totals = event.actual_totals or {}

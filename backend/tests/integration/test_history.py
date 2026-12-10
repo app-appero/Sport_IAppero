@@ -201,7 +201,8 @@ async def test_default_counts_only_recommended_plays_and_names_are_filled(tmp_pa
         get_settings.cache_clear()
 
 
-async def test_history_hides_markets_not_promoted_yet(tmp_path, monkeypatch):
+async def test_history_shows_corner_markets(tmp_path, monkeypatch):
+    """Corner promossi il 2026-12-10: prima esclusi da ogni conteggio, ora nello Storico come gli altri."""
     import json
     from dataclasses import replace
     from pathlib import Path
@@ -229,10 +230,13 @@ async def test_history_hides_markets_not_promoted_yet(tmp_path, monkeypatch):
             stats = await history.compute_stats(session, sport="football", decision="all")
             listed = await history.list_ledger(session, sport="football", decision="all", limit=200)
             only_corners = await history.compute_stats(session, sport="football", market="corners", decision="all")
-        assert not any(g["market"].startswith("corners") for g in stats["groups"])
-        assert not any(i["market"].startswith("corners") for i in listed["items"])
-        assert only_corners["totals"]["total"] == 0
-        assert stats["totals"]["total"] == 4  # the five fixture rows minus the one excluded for timing
+            corner_lines = await history.list_ledger(
+                session, sport="football", market="corners_line", decision="all", limit=200
+            )
+        assert {i["market"] for i in listed["items"]} >= {"corners", "corners_line_9_5"}
+        assert only_corners["totals"]["total"] == 1
+        assert [i["market"] for i in corner_lines["items"]] == ["corners_line_9_5"]
+        assert stats["totals"]["total"] == 6  # the five fixture rows minus the one excluded for timing, plus 2
     finally:
         await db_session.close_db()
         get_settings.cache_clear()
@@ -271,17 +275,17 @@ async def test_breakdown_by_competition_counts_both_sides_and_orders_by_prese(tm
         comps = res["competitions"]
         assert len(comps) == 1 and comps[0]["competition"] == "Eerste Divisie"  # engine league 492
         ents = {e["name"]: e for e in comps[0]["entities"]}
-        # Roma is in 3 plays (loss, win, win): both sides of every match count.
-        assert (ents["Roma"]["won"], ents["Roma"]["lost"]) == (2, 1)
-        assert ents["Milan"]["won"] == 2 and ents["Lazio"]["lost"] == 1
+        # Roma is in 4 plays (loss, win, win, corner win): both sides of every match count.
+        assert (ents["Roma"]["won"], ents["Roma"]["lost"]) == (3, 1)
+        assert ents["Milan"]["won"] == 3 and ents["Lazio"]["lost"] == 1
         names_in_order = [e["name"] for e in comps[0]["entities"]]
-        # Roma and Milan both have 2 prese: the higher rate (Milan 100% vs Roma 67%) goes first.
+        # Roma and Milan both have 3 prese: the higher rate (Milan 100% vs Roma 75%) goes first.
         assert names_in_order[:2] == ["Milan", "Roma"]
         assert names_in_order.index("Roma") < names_in_order.index("Lazio")
-        # Under Roma: market types by rate (goal_no_goal 100%, h2h 100%, under_over_3_5 0%).
+        # Under Roma: market types by rate (corners, goal_no_goal, h2h 100%, under_over_3_5 0%).
         rates = [m["win_rate"] for m in ents["Roma"]["markets"]]
         assert rates == sorted(rates, reverse=True) and ents["Roma"]["markets"][-1]["market"] == "under_over_3_5"
-        assert not any(m["market"].startswith("corners") for e in comps[0]["entities"] for m in e["markets"])
+        assert "corners" in {m["market"] for m in ents["Roma"]["markets"]}
         assert res["excluded_not_pre_match"] >= 1
     finally:
         await db_session.close_db()

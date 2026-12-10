@@ -8,6 +8,9 @@ scelte fatte PRIMA del calcio d'inizio (`pre_match`), mai inventate:
   dell'engine, con l'ora di calcolo dell'engine; si registrano quando l'esito e' noto.
 - risultato esatto: l'engine lo calcola a richiesta e non lo salva, quindi il BFF fotografa la scelta nelle
   ore prima del calcio d'inizio e la regola sul punteggio finale.
+- mercati ricavati senza quota (DNB, multigol, gol squadra, handicap -1, combo, corner squadra, handicap
+  corner): stessa foto pre-partita della scelta mostrata dall'app; non sono colpi, vanno nello Storico
+  normale (senza decisione: non c'e' una quota su cui consigliare una giocata).
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from app.domain.models import Event, UnifiedPrediction
 from app.persistence.recorder import record_ledger
 from app.providers.soccer.client import SoccerProvider
 from app.providers.soccer.ledger import LedgerRecord
+from app.providers.soccer.mapper import is_board_market, settle_board_market
 from app.services.registry import get_provider
 from app.services.scorers_service import TOP_PER_TEAM
 
@@ -39,13 +43,14 @@ RULE_VERSION = "hit-markets-v1"
 SCORER_MARKET = "player_anytime_goalscorer"
 CARD_MARKET = "player_yellow_card"
 EXACT_MARKET = "risultato_esatto"
+DNB_MARKET = "dnb"
 
 PLAYER_DAYS_BACK = 3  # l'engine regola marcatori e gialli dopo la partita: si rilegge qualche giorno
 CAPTURE_WINDOW = timedelta(hours=2)  # la foto del risultato esatto si scatta entro 2 ore dal via
 SETTLE_AFTER = timedelta(hours=2, minutes=30)
 SETTLE_GIVE_UP = timedelta(days=4)
 
-# Risultato esatto = punteggio dei 90': supplementari, rigori, rinvii e sospensioni non si regolano.
+# Mercati della foto = punteggio dei 90': supplementari, rigori, rinvii e sospensioni non si regolano.
 _FINAL = {"FT", "FINISHED"}
 _VOID = {"AET", "PEN", "ABD", "CANC", "PST", "AWD", "WO", "POSTPONED", "CANCELLED", "ABANDONED"}
 _ROME = ZoneInfo("Europe/Rome")
@@ -163,20 +168,24 @@ async def sync_player_hits(provider: Any, *, now: datetime | None = None) -> int
     return len(records)
 
 
-# --- risultato esatto ---------------------------------------------------------------------------------
+# --- foto pre-partita: risultato esatto e mercati ricavati ------------------------------------------------
+def is_captured_market(market: str) -> bool:
+    """Mercati che l'engine calcola a richiesta senza salvarli: il BFF ne fotografa la scelta prima del via."""
+    return market == DNB_MARKET or is_board_market(market)
 
 
-def exact_record(pred: UnifiedPrediction, now: datetime) -> LedgerRecord | None:
+def board_record(pred: UnifiedPrediction, now: datetime) -> LedgerRecord | None:
+    market = pred.prediction.type
     sel = pred.prediction.selection
     key = (sel.id or "").strip() if sel else ""
-    if not key or pred.prediction.confidence is None:
+    if not key or pred.prediction.confidence is None or not is_captured_market(market):
         return None
     ev = pred.event
     raw = pred.raw if isinstance(pred.raw, dict) else {}
     return LedgerRecord(
-        source_ref=_ref(f"{EXACT_MARKET}:{ev.id}"),
+        source_ref=_ref(f"{market}:{ev.id}"),
         fixture_id=str(ev.id),
-        market=EXACT_MARKET,
+        market=market,
         line=None,
         period=None,
         selection=sel.name or key,
@@ -202,8 +211,22 @@ def exact_record(pred: UnifiedPrediction, now: datetime) -> LedgerRecord | None:
     )
 
 
-async def capture_exact_scores(provider: Any, *, now: datetime | None = None) -> int:
-    """Fotografa il risultato esatto delle partite che iniziano entro `CAPTURE_WINDOW` (una volta sola)."""
+async def _captured_fixtures(since: datetime) -> set[str]:
+    """Partite gia' fotografate: una foto sola per partita, niente richieste ripetute all'engine."""
+    maker = get_sessionmaker()
+    if maker is None:
+        return set()
+    async with maker() as session:
+        q = (
+            select(EventRow.source_event_id)
+            .join(PredictionRevision, PredictionRevision.event_id == EventRow.id)
+            .where(PredictionRevision.source == BOARD_SOURCE, PredictionRevision.kickoff_at >= since)
+        )
+        return {str(r) for r in (await session.scalars(q)).all() if r is not None}
+
+
+async def capture_board_markets(provider: Any, *, now: datetime | None = None) -> int:
+    """Fotografa le scelte delle partite che iniziano entro `CAPTURE_WINDOW` (una volta sola per partita)."""
     now = now or datetime.now(UTC)
     days = sorted({now.astimezone(_ROME).date(), (now + CAPTURE_WINDOW).astimezone(_ROME).date()})
     due: dict[str, Event] = {}
@@ -214,20 +237,22 @@ async def capture_exact_scores(provider: Any, *, now: datetime | None = None) ->
                 due[str(ev.id)] = ev
     if not due:
         return 0
-    known = await _known_refs(BOARD_SOURCE, now - timedelta(days=1))
+    done = await _captured_fixtures(now - timedelta(days=1))
     records: list[LedgerRecord] = []
     for fixture_id in due:
-        if _ref(f"{EXACT_MARKET}:{fixture_id}") in known:
+        if fixture_id in done:
             continue
         try:
             preds = await provider.get_match_predictions(fixture_id)
         except Exception as exc:  # noqa: BLE001
-            logger.info("risultato esatto di %s non disponibile: %s", fixture_id, exc)
+            logger.info("mercati ricavati di %s non disponibili: %s", fixture_id, exc)
             continue
-        pick = next((p for p in preds if p.prediction.type == EXACT_MARKET), None)
-        rec = exact_record(pick, now) if pick is not None else None
-        if rec is not None:
-            records.append(rec)
+        seen: set[str] = set()
+        for pred in preds:
+            rec = board_record(pred, now)
+            if rec is not None and rec.market not in seen:
+                seen.add(rec.market)
+                records.append(rec)
     if records:
         await record_ledger(records)
     return len(records)
@@ -235,6 +260,11 @@ async def capture_exact_scores(provider: Any, *, now: datetime | None = None) ->
 
 def settle_exact(key: str, event: Event | None) -> tuple[str, str | None] | None:
     """(stato, punteggio finale) oppure None se la partita non e' ancora regolabile."""
+    return settle_board(EXACT_MARKET, key, event)
+
+
+def settle_board(market: str, key: str, event: Event | None) -> tuple[str, str | None] | None:
+    """(stato, esito reale) oppure None se la partita non e' ancora regolabile (o manca il dato, es. i corner)."""
     if event is None:
         return None
     status = (event.status or "").strip().upper()
@@ -245,11 +275,25 @@ def settle_exact(key: str, event: Event | None) -> tuple[str, str | None] | None
     score = event.score
     if score is None or score.home is None or score.away is None:
         return None
-    actual = f"{int(score.home)}-{int(score.away)}"
-    return ("won" if key == actual else "lost"), actual
+    home, away = int(score.home), int(score.away)
+    actual = f"{home}-{away}"
+    if market == EXACT_MARKET:
+        return ("won" if key == actual else "lost"), actual
+    if market == DNB_MARKET and home == away:
+        return "void", actual  # pareggio: rimborso, ne' vinta ne' persa
+    if market.startswith("corners_"):
+        totals = event.actual_totals or {}
+        corners = (totals.get("corners_home"), totals.get("corners_away"))
+        if any(value is None for value in corners):
+            return None
+        actual = f"corner {corners[0]}-{corners[1]}"
+    won = settle_board_market(market, key, event)
+    if won is None:
+        return None
+    return ("won" if won else "lost"), actual
 
 
-async def settle_exact_scores(provider: Any, *, now: datetime | None = None) -> int:
+async def settle_board_markets(provider: Any, *, now: datetime | None = None) -> int:
     now = now or datetime.now(UTC)
     maker = get_sessionmaker()
     if maker is None:
@@ -257,7 +301,7 @@ async def settle_exact_scores(provider: Any, *, now: datetime | None = None) -> 
     async with maker() as session:
         q = (
             select(PredictionRevision.id, PredictionRevision.kickoff_at, PredictionRevision.payload,
-                   EventRow.source_event_id)
+                   PredictionRevision.market, EventRow.source_event_id)
             .join(PredictionSettlement, PredictionSettlement.revision_id == PredictionRevision.id)
             .join(EventRow, EventRow.id == PredictionRevision.event_id)
             .where(
@@ -270,7 +314,7 @@ async def settle_exact_scores(provider: Any, *, now: datetime | None = None) -> 
     if not pending:
         return 0
     events: dict[str, Event] = {}
-    for day in sorted({_aware(k).astimezone(_ROME).date() for _, k, _, _ in pending if k}):
+    for day in sorted({_aware(k).astimezone(_ROME).date() for _, k, _, _, _ in pending if k}):
         try:
             for ev in await provider.get_events(date=day.isoformat(), with_predictions=False):
                 events[str(ev.id)] = ev
@@ -278,9 +322,9 @@ async def settle_exact_scores(provider: Any, *, now: datetime | None = None) -> 
             logger.info("partite del %s non disponibili: %s", day, exc)
     updated = 0
     async with maker() as session:
-        for rev_id, kickoff, payload, fixture_id in pending:
+        for rev_id, kickoff, payload, market, fixture_id in pending:
             key = str((payload or {}).get("selection_key") or "")
-            result = settle_exact(key, events.get(str(fixture_id)))
+            result = settle_board(market, key, events.get(str(fixture_id)))
             if result is None:
                 if kickoff and now - _aware(kickoff) > SETTLE_GIVE_UP:
                     result = ("unknown", None)  # mai regolabile: non si riprova all'infinito
@@ -304,8 +348,8 @@ async def sync_hit_markets() -> dict[str, int] | None:
     out: dict[str, int] = {}
     for name, step in (
         ("players", sync_player_hits),
-        ("exact_capture", capture_exact_scores),
-        ("exact_settle", settle_exact_scores),
+        ("board_capture", capture_board_markets),
+        ("board_settle", settle_board_markets),
     ):
         try:
             out[name] = await step(provider)
