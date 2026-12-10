@@ -20,8 +20,11 @@ DECISIONS = ("PLAY", "BORDERLINE", "NO BET", "all")
 # Markets the engines track but have not promoted yet: never part of the history shown to users
 # (corner: not promoted). The rows stay in the database.
 NOT_PROMOTED_MARKET_PREFIXES = ("corners",)
-# Mercati salvati una riga per linea (cards_line_4_5, ...): l'app filtra per famiglia ("cards_line").
-LINE_FAMILIES = frozenset({"cards_line"})
+# Mercati salvati una riga per linea (cards_line_4_5, under_over_2_5, ...): l'app filtra anche per famiglia
+# ("cards_line" = tutte le linee). Un mercato esatto (under_over_2_5) resta un filtro esatto.
+LINE_FAMILIES = frozenset(
+    {"cards_line", "corners_line", "corners_team", "corners_handicap", "team_goals", "under_over"}
+)
 # Mercati "colpo": marcatori, cartellini giocatore, risultato esatto. Un colpo non si puo' misurare con una
 # percentuale: restano fuori da OGNI conteggio (totali, tipologie, gruppi, breakdown, elenco) e compaiono solo,
 # se presi, in `compute_hits`.
