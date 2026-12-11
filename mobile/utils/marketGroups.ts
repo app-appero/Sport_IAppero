@@ -35,6 +35,8 @@ const GROUPS: { id: string; label: string; order: number; match: (type: string) 
   },
   { id: 'number_of_sets', label: 'Numero di set', order: 40, match: (type) => type === 'number_of_sets' },
   { id: 'handicap_games', label: 'Handicap game', order: 35, match: (type) => type === 'handicap_games' },
+  { id: 'first_set_games', label: 'Game 1° set', order: 25, match: (type) => type === 'first_set_games' },
+  { id: 'tiebreak_in_match', label: 'Tie-break', order: 45, match: (type) => type === 'tiebreak_in_match' },
 ];
 
 export function marketGroup(type: string): MarketGroup {
@@ -115,12 +117,13 @@ const DETAIL_SECTIONS: { id: string; label: string; order: number; match: (type:
   { id: 'corner', label: 'Corner', order: 40, match: (t) => t.startsWith('corners_') },
   { id: 'cartellini', label: 'Cartellini', order: 50, match: (t) => t.startsWith('cards_line') },
   { id: 'vincente', label: 'Vincente', order: 10, match: (t) => t === 'match_winner' || t === 'first_set_winner' },
-  { id: 'set', label: 'Set', order: 20, match: (t) => t === 'number_of_sets' },
+  { id: 'set', label: 'Set', order: 20, match: (t) => t === 'number_of_sets' || t === 'tiebreak_in_match' },
   {
     id: 'game',
     label: 'Game',
     order: 30,
-    match: (t) => t === 'total_games' || t === 'over_under_games' || t === 'handicap_games',
+    match: (t) =>
+      t === 'total_games' || t === 'over_under_games' || t === 'handicap_games' || t === 'first_set_games',
   },
 ];
 

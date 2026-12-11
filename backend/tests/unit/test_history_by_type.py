@@ -35,13 +35,16 @@ def test_market_types_football_and_tennis():
     assert market_type("tennis", "over_under_games")[0] == "over_under_game"
     assert market_type("tennis", "handicap_games")[0] == "handicap_game"
     assert market_type("tennis", "number_of_sets")[0] == "numero_set"
+    assert market_type("tennis", "tiebreak_in_match") == ("tie_break", "Tie-break")
+    assert market_type("tennis", "first_set_games")[0] == "game_primo_set"
 
 
 def test_hit_markets_and_general_total():
     for m in ("risultato_esatto", "correct_score", "scorer_anytime", "player_cards_yellow",
               "player_anytime_goalscorer", "player_yellow_card"):
         assert is_hit_market(m) and not in_general_total(m)
-    for m in ("multigol", "dnb", "handicap_games", "number_of_sets", "team_goals_home_1_5", "corners_team_away_4_5",
+    for m in ("multigol", "dnb", "handicap_games", "number_of_sets", "tiebreak_in_match", "first_set_games",
+              "team_goals_home_1_5", "corners_team_away_4_5",
               "corners_handicap_home_p0_5", "handicap_home_1", "combo_1x2_ou_2_5"):
         assert not is_hit_market(m) and not in_general_total(m)
     for m in ("h2h", "dc", "goal_no_goal", "under_over_2_5", "match_winner", "over_under_games", "corners_line_9_5"):

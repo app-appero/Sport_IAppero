@@ -49,6 +49,8 @@ export const TENNIS_MARKETS: MarketOption[] = [
   { label: 'O/U game', value: 'over_under_games' },
   { label: 'Numero di set', value: 'number_of_sets' },
   { label: 'Handicap game', value: 'handicap_games' },
+  { label: 'Tie-break', value: 'tiebreak_in_match' },
+  { label: 'Game 1° set', value: 'first_set_games' },
 ];
 
 export function marketsForSport(sport: 'football' | 'tennis'): MarketOption[] {
@@ -71,6 +73,8 @@ export function marketLabel(key: string): string {
     over_under_games: 'Over/Under game',
     number_of_sets: 'Numero di set',
     handicap_games: 'Handicap game',
+    tiebreak_in_match: 'Tie-break nel match',
+    first_set_games: 'Game 1° set',
     dnb: 'Draw No Bet',
     risultato_esatto: 'Risultato esatto',
     multigol: 'Multigol',
@@ -95,7 +99,7 @@ export function marketLabel(key: string): string {
   return all.find((m) => m.value === key)?.label ?? key.replace(/_/g, ' ');
 }
 
-const LINE_TITLED = new Set(['over_under_games', 'handicap_games']);
+const LINE_TITLED = new Set(['over_under_games', 'handicap_games', 'first_set_games']);
 
 /** Linea con la virgola italiana: 21.5 -> "21,5", -3.5 -> "-3,5". */
 export function formatLine(line: number): string {

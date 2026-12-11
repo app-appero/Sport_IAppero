@@ -133,6 +133,8 @@ def _tennis_settlement_from_live(live: dict[str, Any] | None) -> dict[str, Any] 
     games_p1 = 0
     games_p2 = 0
     first_set_winner: str | None = None
+    first_set_games: int | None = None
+    tiebreaks = 0
 
     for idx, set_row in enumerate(sets_list):
         g1, g2, set_total = _games_in_set(set_row)
@@ -148,6 +150,10 @@ def _tennis_settlement_from_live(live: dict[str, Any] | None) -> dict[str, Any] 
             sets_won_p2 += 1
         if idx == 0 and winner:
             first_set_winner = winner
+        if idx == 0 and _is_completed_set(g1, g2):
+            first_set_games = g1 + g2
+        if {g1, g2} == {7, 6}:
+            tiebreaks += 1
 
     final = live.get("final_result")
     if isinstance(final, str):
@@ -165,7 +171,16 @@ def _tennis_settlement_from_live(live: dict[str, Any] | None) -> dict[str, Any] 
         "games_player_1": games_p1 if total_games > 0 else None,
         "games_player_2": games_p2 if total_games > 0 else None,
         "first_set_winner": first_set_winner,
+        # Game del 1 set (solo set concluso) e set chiusi 7-6, per i mercati
+        # first_set_games e tiebreak_in_match.
+        "first_set_games": first_set_games,
+        "tiebreaks": tiebreaks,
     }
+
+
+def _is_completed_set(g1: int, g2: int) -> bool:
+    high, low = max(g1, g2), min(g1, g2)
+    return (high == 6 and low <= 4) or (high == 7 and low in (5, 6))
 
 
 def _parse_ou_line(selection_name: str) -> tuple[str | None, float | None]:
@@ -241,6 +256,26 @@ def _settle_tennis_market(
         if sel_id == "sets_3":
             return played == 3
         return None
+
+    if market == "tiebreak_in_match":
+        s1 = settlement.get("sets_won_player_1")
+        s2 = settlement.get("sets_won_player_2")
+        tiebreaks = settlement.get("tiebreaks")
+        # Solo a match concluso (best-of-3): con un ritiro il "No" non e' regolabile.
+        if s1 is None or s2 is None or tiebreaks is None or max(int(s1), int(s2)) < 2:
+            return None
+        if sel_id == "tiebreak_yes":
+            return int(tiebreaks) > 0
+        if sel_id == "tiebreak_no":
+            return int(tiebreaks) == 0
+        return None
+
+    if market == "first_set_games":
+        games = settlement.get("first_set_games")
+        direction, line = _parse_ou_line(sel_name)
+        if games is None or direction is None or line is None:
+            return None
+        return float(games) > line if direction == "over" else float(games) < line
 
     if market == "handicap_games":
         g1 = settlement.get("games_player_1")
@@ -742,7 +777,15 @@ def _two_sided_market(
             Selection(id=other_id, name=f"{names[other_id]} {_signed_line(-value)}"),
         )
 
-    if market in {"over_under_games", "total_games"}:
+    if market == "tiebreak_in_match":
+        match = re.match(r"^tie-?break\s+(yes|no)$", lowered)
+        if not match:
+            return None
+        yes = Selection(id="tiebreak_yes", name="Tie-break Sì")
+        no = Selection(id="tiebreak_no", name="Tie-break No")
+        return (yes, no) if match.group(1) == "yes" else (no, yes)
+
+    if market in {"over_under_games", "total_games", "first_set_games"}:
         direction, value = _parse_ou_line(text)
         if direction is None or value is None:
             return None
@@ -758,7 +801,10 @@ def _ordered_sides(
     market: str, *sides: tuple[Selection, float]
 ) -> list[tuple[Selection, float]]:
     """Ordine stabile: 2 set prima di 3, giocatore 1 prima del 2, Over prima di Under."""
-    order = {"sets_2": 0, "sets_3": 1, "player_1": 0, "player_2": 1, "over": 0, "under": 1}
+    order = {
+        "sets_2": 0, "sets_3": 1, "player_1": 0, "player_2": 1, "over": 0, "under": 1,
+        "tiebreak_yes": 0, "tiebreak_no": 1,
+    }
     return sorted(sides, key=lambda pair: order.get(pair[0].id or "", 9))
 
 

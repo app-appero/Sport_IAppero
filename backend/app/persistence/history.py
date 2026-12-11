@@ -39,7 +39,9 @@ HIT_MARKET_PREFIXES = (
     "player_anytime", "player_goal",
 )
 # Mercati nuovi: contati solo nella loro tipologia, mai nel totale generale (che resta quello storico).
-NEW_MARKETS = frozenset({"dnb", "multigol", "handicap_games", "number_of_sets"})
+NEW_MARKETS = frozenset(
+    {"dnb", "multigol", "handicap_games", "number_of_sets", "tiebreak_in_match", "first_set_games"}
+)
 # Mercati nuovi del calcio con una riga per linea/squadra (fotografati dal BFF, senza quota): come NEW_MARKETS.
 NEW_MARKET_PREFIXES = (
     "team_goals_", "corners_team_", "corners_handicap_", "handicap_home_1", "handicap_away_1", "combo_",
@@ -71,6 +73,8 @@ _TENNIS_TYPES = {
     "over_under_games": ("over_under_game", "Over/Under game"), "total_games": ("over_under_game", "Over/Under game"),
     "handicap_games": ("handicap_game", "Handicap game"),
     "number_of_sets": ("numero_set", "Numero di set"),
+    "tiebreak_in_match": ("tie_break", "Tie-break"),
+    "first_set_games": ("game_primo_set", "Game 1° set"),
 }
 _UNDER_OVER = re.compile(r"^under_over_(\d+)_(\d+)$")
 
