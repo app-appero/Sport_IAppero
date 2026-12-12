@@ -277,3 +277,43 @@ def test_extra_market_lines_have_unique_ids():
     assert any(i.endswith("_first_set_winner") for i in ids)  # senza linea: id di prima
     assert mapper.parse_prediction_id("tennis_777_over_under_games@21.5") == ("777", "over_under_games")
     assert mapper.parse_prediction_id("tennis_777_handicap_games@-3.5") == ("777", "handicap_games")
+
+
+def test_indicative_extra_market_is_kept_and_marked():
+    raw = {
+        "event_key": 778,
+        "first_player": "A",
+        "second_player": "B",
+        "extra_markets": [
+            {
+                "market": "first_set_winner",
+                "selection": "First Player",
+                "probability": 0.58,
+                "model_name": "hist_gradient_boosting/odds_compact_O · indicativo (non batte il bookmaker)",
+                "odds": 1.9,
+                "void_odds": 1.72,
+            },
+            {
+                "market": "handicap_games",
+                "line": -3.5,
+                "selection": "First Player -3.5",
+                "probability": 0.55,
+                "model_name": "hist_gradient_boosting/odds_compact_O · indicativo (non batte il bookmaker)",
+            },
+            {
+                "market": "over_under_games",
+                "line": 20.5,
+                "selection": "Over 20.5",
+                "probability": 0.6,
+                "model_name": "hist_gradient_boosting/odds_compact_O",
+            },
+        ],
+    }
+    by_type = {p.prediction.type: p for p in mapper.map_predictions_payload([raw])}
+    first_set, handicap, ou = by_type["first_set_winner"], by_type["handicap_games"], by_type["over_under_games"]
+    assert first_set.decision.indicative is True
+    assert first_set.decision.code == "PLAY"  # la decisione resta: il provider mostra tutto
+    assert first_set.model.name == "hist_gradient_boosting/odds_compact_O"
+    assert handicap.decision.indicative is True and handicap.decision.code is None  # senza quota
+    assert "non batte il bookmaker" in handicap.decision.reason
+    assert ou.decision is None or not ou.decision.indicative

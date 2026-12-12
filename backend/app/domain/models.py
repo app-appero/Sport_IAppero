@@ -165,6 +165,9 @@ class DecisionInfo(BaseModel):
     # True when the provider flags the prediction as less reliable (e.g. an
     # unquoted line the model is known to handle worse); None when not flagged.
     low_reliability: bool | None = None
+    # True when the provider serves the prediction from a model that, on its own test, does not beat the
+    # bookmaker: shown as "Indicativo", never hidden here (filtering stays a client choice).
+    indicative: bool | None = None
 
 
 class MarketInfo(BaseModel):

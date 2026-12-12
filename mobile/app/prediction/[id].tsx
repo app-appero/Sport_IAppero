@@ -173,7 +173,14 @@ function PredictionDetail() {
         ) : null}
 
         <Text style={styles.section}>Stima del modello e quote</Text>
-        {decision?.low_reliability ? <LowReliabilityBadge /> : null}
+        {decision?.indicative ? (
+          <LowReliabilityBadge
+            label="Indicativo"
+            accessibilityText="Indicativo: sul test il modello non batte il bookmaker"
+          />
+        ) : decision?.low_reliability ? (
+          <LowReliabilityBadge />
+        ) : null}
         {hasExtras ? (
           <View style={styles.board}>
             <InfoRow

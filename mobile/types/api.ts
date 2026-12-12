@@ -86,6 +86,8 @@ export interface DecisionInfo {
   policy_version?: string | null;
   /** True when the provider flags the prediction as less reliable. */
   low_reliability?: boolean | null;
+  /** True when the model, on its own test, does not beat the bookmaker: shown as «Indicativo». */
+  indicative?: boolean | null;
 }
 
 export interface ProviderMetadata {

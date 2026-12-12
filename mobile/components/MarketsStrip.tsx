@@ -236,6 +236,15 @@ function RingItem({ pred, bg, familySize = 1 }: { pred: UnifiedPrediction; bg: s
         )}
         <OutcomeDot tone={tone} size={8} />
       </View>
+      {pred.decision?.indicative ? (
+        <Text
+          style={styles.indicative}
+          numberOfLines={1}
+          accessibilityLabel="Indicativo: sul test il modello non batte il bookmaker"
+        >
+          Indicativo
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -298,6 +307,7 @@ const makeStyles = (colors: Palette) =>
       textAlign: 'center',
     },
     pickLine: { flexShrink: 0 },
+    indicative: { fontFamily: fonts.bodyBold, fontSize: fs(8.5), letterSpacing: 0.4, color: colors.warning },
     lockChip: {
       flexDirection: 'row',
       alignItems: 'center',

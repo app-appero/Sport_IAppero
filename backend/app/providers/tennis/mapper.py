@@ -608,6 +608,27 @@ def _match_winner_decision(
     )
 
 
+# Tennis-Oracle serve anche le varianti "non utili" (sul test non battono il bookmaker) e le segna nel
+# model_name: "<modello>/<variante> · indicativo (non batte il bookmaker)".
+_INDICATIVE_MARKER = "indicativo"
+_INDICATIVE_REASON = "Indicativo: sul test il modello non batte il bookmaker"
+
+
+def _split_indicative(model_name: str | None) -> tuple[str | None, bool]:
+    """Nome del modello senza il segno e se la previsione e' indicativa."""
+    if not model_name:
+        return model_name, False
+    head, sep, tail = model_name.partition(" · ")
+    if sep and _INDICATIVE_MARKER in tail.lower():
+        return head.strip() or None, True
+    return model_name, False
+
+
+def _mark_indicative(decision: DecisionInfo | None) -> DecisionInfo:
+    base = decision or DecisionInfo()
+    return base.model_copy(update={"indicative": True, "reason": base.reason or _INDICATIVE_REASON})
+
+
 def _extra_market_decision(
     market_payload: dict[str, Any],
 ) -> tuple[DecisionInfo | None, str | None]:
@@ -868,8 +889,10 @@ def map_extra_market(
 
     generated_at = tx.parse_timestamp(market_payload.get("published_at"))
     model_version = tx.clean_text(market_payload.get("model_version"))
-    model_name = tx.clean_text(market_payload.get("model_name"))
+    model_name, indicative = _split_indicative(tx.clean_text(market_payload.get("model_name")))
     decision, decision_basis = _extra_market_decision(market_payload)
+    if indicative:
+        decision = _mark_indicative(decision)
     decision_source, decision_anomalies = tx.decision_provenance(decision_basis)
     anomalies = tx.merge_anomalies(
         tx.probability_anomalies(market_payload.get("probability"), confidence),
