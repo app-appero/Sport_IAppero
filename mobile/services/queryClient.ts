@@ -4,6 +4,8 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { QueryClient, focusManager, onlineManager } from '@tanstack/react-query';
 import { AppState, Platform } from 'react-native';
 
+import { chunkedStorage } from '@/services/chunkedStorage';
+
 /** A persisted snapshot older than this is discarded instead of shown as "stale". */
 export const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -28,8 +30,19 @@ function wireDeviceState() {
   }
 }
 
+/** Old single-row snapshot: over ~2 MB Android cannot read it back. Removed without reading it. */
+const LEGACY_CACHE_KEY = 'sport-iappero-query-cache';
+let legacyDiscarded = false;
+
+function discardLegacyCache() {
+  if (legacyDiscarded) return;
+  legacyDiscarded = true;
+  AsyncStorage.removeItem(LEGACY_CACHE_KEY).catch(() => {});
+}
+
 export function createQueryClient() {
   wireDeviceState();
+  discardLegacyCache();
   return new QueryClient({
     defaultOptions: {
       queries: {
@@ -45,7 +58,8 @@ export function createQueryClient() {
 }
 
 export const queryPersister = createAsyncStoragePersister({
-  storage: AsyncStorage,
-  key: 'sport-iappero-query-cache',
+  // Split into rows under 1 MB: the snapshot (feed + per-sport predictions) easily exceeds 2 MB.
+  storage: chunkedStorage,
+  key: 'sport-iappero-query-cache-v2',
   throttleTime: 1000,
 });
