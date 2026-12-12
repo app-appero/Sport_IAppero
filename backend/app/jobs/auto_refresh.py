@@ -18,12 +18,18 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.core.config import get_settings
-from app.core.exceptions import ProviderError
+from app.core.exceptions import ProviderError, ProviderUnavailable
 
 logger = logging.getLogger(__name__)
 
 KNOWN_SPORTS = ("football", "tennis")
 CRON_ACTOR = "cron"
+# Un motore spento per inattivita' si riaccende alla prima richiesta ma impiega 15-20 s: la prima
+# chiamata scade prima che sia pronto (12/12 ore 9: pronto 1 s dopo la resa). Si riprova.
+WAKE_ATTEMPTS = 4
+WAKE_WAIT_SECONDS = 20.0
+_WAKING_STATUSES = {502, 503, 504}
+_sleep = asyncio.sleep
 
 
 def parse_hours(raw: str) -> set[int]:
@@ -53,6 +59,24 @@ def is_due(now_utc: datetime, hours: set[int], timezone: str) -> bool:
     return now_utc.astimezone(ZoneInfo(timezone)).hour in hours
 
 
+def _engine_waking(exc: ProviderError) -> bool:
+    return isinstance(exc, ProviderUnavailable) or getattr(exc, "status_code", None) in _WAKING_STATUSES
+
+
+async def _start(provider) -> dict:
+    """Avvia l'aggiornamento; se il motore si sta ancora accendendo riprova, altrimenti rilancia l'errore."""
+    for attempt in range(1, WAKE_ATTEMPTS + 1):
+        try:
+            return await provider.start_refresh(force_outside_hours=False)
+        except ProviderError as exc:
+            if attempt == WAKE_ATTEMPTS or not _engine_waking(exc):
+                raise
+            logger.info("motore non ancora pronto (tentativo %d/%d): riprovo tra %.0f s",
+                        attempt, WAKE_ATTEMPTS, WAKE_WAIT_SECONDS)
+            await _sleep(WAKE_WAIT_SECONDS)
+    raise AssertionError("unreachable")
+
+
 async def run_once(sports: list[str]) -> dict[str, dict]:
     """Chiede a ogni motore di partire; un motore che rifiuta non ferma gli altri."""
     from app.api.v1.admin import _engine_error
@@ -66,7 +90,7 @@ async def run_once(sports: list[str]) -> dict[str, dict]:
                 results[sport] = {"state": "error", "ref": None, "message": "Provider non configurato"}
                 continue
             try:
-                started = await provider.start_refresh(force_outside_hours=False)
+                started = await _start(provider)
                 results[sport] = {"state": "started", "ref": started.get("ref"), "message": started.get("message")}
             except ProviderError as exc:
                 err = _engine_error(exc)

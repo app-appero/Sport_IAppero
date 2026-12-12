@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core.exceptions import ProviderUnavailable
+from app.core.exceptions import ProviderResponseError, ProviderUnavailable
 from app.jobs import auto_refresh
 from app.services import registry
 
@@ -59,13 +59,14 @@ def test_parse_settings_values():
 
 
 class _Provider:
-    def __init__(self, error=None):
+    def __init__(self, error=None, fail_times=None):
         self.error = error
+        self.fail_times = fail_times  # None = fallisce sempre
         self.calls = []
 
     async def start_refresh(self, *, force_outside_hours=False):
         self.calls.append(force_outside_hours)
-        if self.error:
+        if self.error and (self.fail_times is None or len(self.calls) <= self.fail_times):
             raise self.error
         return {"ref": "job-1", "message": "avviato"}
 
@@ -85,6 +86,13 @@ def engines(monkeypatch):
     monkeypatch.setattr(registry, "get_provider", providers.get)
     monkeypatch.setattr(registry, "close_providers", close)
     monkeypatch.setattr(auto_refresh, "_audit", audit)
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(auto_refresh, "_sleep", sleep)
+    providers["waits"] = waits
     yield providers, closed, audited
     from app.core.config import get_settings
 
@@ -98,7 +106,26 @@ async def test_run_once_starts_each_engine_and_reports_failures(engines):
     assert results["football"] == {"state": "started", "ref": "job-1", "message": "avviato"}
     assert results["tennis"]["state"] == "error" and results["tennis"]["code"] == "unreachable"
     assert providers["football"].calls == [False]  # mai forzato fuori orario
+    assert len(providers["tennis"].calls) == auto_refresh.WAKE_ATTEMPTS  # spento: riprova, poi si arrende
     assert closed and audited == [results]
+
+
+@pytest.mark.asyncio
+async def test_run_once_waits_for_a_sleeping_engine(engines):
+    providers, _, _ = engines
+    providers["football"] = _Provider(ProviderUnavailable("soccer-oracle", "timeout"), fail_times=1)
+    results = await auto_refresh.run_once(["football"])
+    assert results["football"]["state"] == "started"
+    assert len(providers["football"].calls) == 2 and providers["waits"] == [auto_refresh.WAKE_WAIT_SECONDS]
+
+
+@pytest.mark.asyncio
+async def test_run_once_does_not_retry_a_refusal(engines):
+    providers, _, _ = engines
+    providers["football"] = _Provider(ProviderResponseError("soccer-oracle", "chiuso", 423))
+    results = await auto_refresh.run_once(["football"])
+    assert results["football"]["state"] == "error" and results["football"]["code"] == "window_closed"
+    assert len(providers["football"].calls) == 1 and providers["waits"] == []
 
 
 def _settings(monkeypatch, **env):
@@ -129,7 +156,7 @@ def test_main_now_flag_and_failure_exit_code(engines, monkeypatch):
     providers, _, _ = engines
     _settings(monkeypatch, AUTO_REFRESH_SPORTS="tennis")
     assert auto_refresh.main(["--now"], now=datetime(2026, 12, 10, 3, 0, tzinfo=UTC)) == 1
-    assert providers["tennis"].calls == [False]
+    assert providers["tennis"].calls == [False] * auto_refresh.WAKE_ATTEMPTS
 
 
 def test_main_disabled(engines, monkeypatch):
